@@ -181,7 +181,6 @@ const defaultProgress: QuranProgress = {
     juz: 1,
     page: 1,
     percentage: 0,
-    // ازالة اخر قراءة
 };
 
 const QuranSection = () => {
@@ -225,7 +224,6 @@ const QuranSection = () => {
             localStorage.setItem(LOCALSTORAGE_KEY, JSON.stringify({
                 juz: progress.juz,
                 page: progress.page,
-                // ازالة اخر قراءة
             }));
         }
     }, [progress]);
@@ -303,7 +301,7 @@ const QuranSection = () => {
         if (showMushaf && scrollRef.current) {
             scrollRef.current.scrollTo(0, 0);
         }
-         setPlayingAyah(null);
+        setPlayingAyah(null);
     }, [surahNo, showMushaf]);
 
 
@@ -318,7 +316,6 @@ const QuranSection = () => {
             juz,
             page,
             percentage,
-            // ازالة اخر قراءة
         });
     };
 
@@ -397,13 +394,10 @@ const QuranSection = () => {
         if (bookmarkedAyah && bookmarkedAyah.ayah === ayahNumber && bookmarkedAyah.surah === surahNo) {
             console.log("إزالة العلامة المرجعية: السورة", surahNo, "الآية", ayahNumber);
             setBookmarkedAyah(null);
-             // ازالة اخر قراءة
         } else {
             const newBookmark = { surah: surahNo, ayah: ayahNumber };
             console.log("إضافة علامة مرجعية: السورة", surahNo, "الآية", ayahNumber, newBookmark);
             setBookmarkedAyah(newBookmark);
-
-            // ازالة اخر قراءة
         }
     };
 
@@ -425,6 +419,7 @@ const QuranSection = () => {
 
 
     useEffect(() => {
+        // الشرط الجديد: تحقق من أن ayahRefs.current تم تعبئته بعدد الآيات المتوفرة
         if (bookmarkedAyah && surahData.length > 0 && ayahRefs.current.length === surahData.length && bookmarkedAyah.surah === surahNo) {
             requestAnimationFrame(() => {
                 continueReadingFromBookmark();
@@ -453,7 +448,7 @@ const QuranSection = () => {
             const juzInfo = juzData.find(j => j.startSurah <= surahNo && j.endSurah >= surahNo);
             if (surah && juzInfo) {
                 const startPage = juzInfo.startPage;
-                const currentPage = startPage + Math.floor((viewedAyah -1 ) / 15);
+                const currentPage = startPage + Math.floor((viewedAyah - 1) / 15);
                 updateProgress(juzInfo.id, currentPage);
             }
         }
@@ -501,7 +496,7 @@ const QuranSection = () => {
     const bookmarkedAyahData = bookmarkedAyah && bookmarkedAyah.surah === surahNo ? surahData[bookmarkedAyah.ayah - 1] : null;
     const continueReadingLabel = bookmarkedAyahData
         ? `إكمال من علامة الحفظ (${currentSurahName}، آية ${bookmarkedAyah.ayah})`
-        :  `لا يوجد علامة حفظ`;
+        : `لا يوجد علامة حفظ`;
 
 
 
@@ -554,10 +549,10 @@ const QuranSection = () => {
                                     </Button>
                                 )}
                                 {
-                                  !bookmarkedAyah && (
-                                      <div className="mt-4 space-y-2 text-center text-white/70">
-                                        {continueReadingLabel}
-                                      </div>
+                                    !bookmarkedAyah && (
+                                        <div className="mt-4 space-y-2 text-center text-white/70">
+                                            {continueReadingLabel}
+                                        </div>
                                     )
                                 }
                             </div>
