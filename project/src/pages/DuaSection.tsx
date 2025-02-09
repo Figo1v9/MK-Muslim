@@ -1,19 +1,16 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { DuaCard } from "./dua/dua-card";
-import type { DuaProgress } from "./dua/types";
-import { useToast } from "@/hooks/use-toast";
-import { Sun, Moon, Shield } from "lucide-react";
+import { Sun, Moon, Shield, Copy, RotateCcw } from "lucide-react";
+import type { DuaProgress } from "./types";
 
 const duaData = [
     {
         id: "morning",
         label: "أذكار الصباح",
-        color: "bg-[#10a877] text-white",
+        color: "bg-[#10a877]",
         icon: <Sun className="w-4 h-4" />,
         duas: [
             {
@@ -28,7 +25,7 @@ const duaData = [
     {
         id: "evening",
         label: "أذكار المساء",
-        color: "bg-[#08164a] text-white",
+        color: "bg-[#08164a]",
         icon: <Moon className="w-4 h-4" />,
         duas: [
             {
@@ -43,7 +40,7 @@ const duaData = [
     {
         id: "protection",
         label: "أذكار الحماية",
-        color: "bg-[#0a4a36] text-white",
+        color: "bg-[#0a4a36]",
         icon: <Shield className="w-4 h-4" />,
         duas: [
             {
@@ -67,7 +64,6 @@ export default function DuaSection() {
         return [];
     });
     const [copiedId, setCopiedId] = useState<string | null>(null);
-    const { toast } = useToast();
 
     useEffect(() => {
         localStorage.setItem("duaProgress", JSON.stringify(progress));
@@ -81,16 +77,6 @@ export default function DuaSection() {
     const incrementProgress = (duaId: string, maxRepeat: number = 1) => {
         setProgress(prev => {
             const existing = prev.find(p => p.id === duaId);
-            const newCount = (existing?.count || 0) + 1;
-
-            if (newCount === maxRepeat) {
-                toast({
-                    title: "أحسنت!",
-                    description: "لقد أكملت هذا الذكر",
-                    className: "bg-[#10a877] text-white",
-                });
-            }
-
             if (existing) {
                 return prev.map(p =>
                     p.id === duaId
@@ -104,11 +90,6 @@ export default function DuaSection() {
 
     const resetProgress = (duaId: string) => {
         setProgress(prev => prev.filter(p => p.id !== duaId));
-        toast({
-            title: "تم إعادة التعيين",
-            description: "تم إعادة تعيين عداد هذا الذكر",
-            className: "bg-[#172525] text-white",
-        });
     };
 
     const copyToClipboard = async (text: string, id: string) => {
@@ -118,64 +99,116 @@ export default function DuaSection() {
             setTimeout(() => setCopiedId(null), 2000);
         } catch (err) {
             console.error("Failed to copy text: ", err);
-            toast({
-                title: "خطأ",
-                description: "فشل نسخ النص",
-                variant: "destructive",
-                className: "bg-red-700 text-white",
-            });
         }
     };
 
     return (
-        <div className="bg-[#172525] min-h-screen p-4">
-            <h1 className="text-2xl font-bold text-center mb-6 text-white">الأدعية المأثورة</h1>
+        <div className="flex flex-col h-screen bg-[#172525]">
+            {/* Fixed Header */}
+            <div className="fixed top-0 left-0 right-0 z-50 bg-[#172525] shadow-lg">
+                <h1 className="text-2xl font-bold text-center py-4 text-white">الأدعية المأثورة</h1>
+                
+                {/* Fixed Tabs */}
+                <div className="px-4 pb-4">
+                    <Tabs value={activeCategory} onValueChange={setActiveCategory} className="w-full">
+                        <TabsList className="flex w-full p-1 bg-[#052e2e] rounded-lg gap-1">
+                            {duaData.map((category) => (
+                                <TabsTrigger
+                                    key={category.id}
+                                    value={category.id}
+                                    className={`flex-1 flex items-center justify-center gap-2 px-2 py-2 text-sm font-medium rounded-md transition-all ${
+                                        activeCategory === category.id 
+                                        ? category.color + ' text-white'
+                                        : 'text-white hover:bg-white/10'
+                                    }`}
+                                >
+                                    {category.icon}
+                                    <span className="whitespace-nowrap">{category.label}</span>
+                                </TabsTrigger>
+                            ))}
+                        </TabsList>
+                    </Tabs>
+                </div>
+            </div>
 
-            <Card className="p-4 bg-[#052e2e] border-none rounded-xl shadow-lg">
-                <Tabs value={activeCategory} onValueChange={setActiveCategory} className="w-full">
-                    <TabsList className="flex w-full p-1 bg-[#172525] rounded-lg gap-1">
-                        {duaData.map((category) => (
-                            <TabsTrigger
-                                key={category.id}
-                                value={category.id}
-                                className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 text-sm rounded-md transition-all ${
-                                    activeCategory === category.id 
-                                    ? category.color
-                                    : 'text-white hover:bg-white/10'
-                                }`}
-                            >
-                                {category.icon}
-                                <span className="whitespace-nowrap">{category.label}</span>
-                            </TabsTrigger>
-                        ))}
-                    </TabsList>
-
+            {/* Content Area - Pushed down by fixed header height */}
+            <div className="flex-1 pt-28 pb-4 px-4">
+                <Tabs value={activeCategory} className="w-full h-full">
                     {duaData.map((category) => (
                         <TabsContent
                             key={category.id}
                             value={category.id}
-                            className="mt-4 focus-visible:outline-none"
+                            className="h-full focus-visible:outline-none"
                         >
-                            <ScrollArea className="h-[70vh] pr-4">
-                                <div className="space-y-4">
-                                    {category.duas.map((dua) => (
-                                        <DuaCard
-                                            key={dua.id}
-                                            dua={dua}
-                                            color={category.color}
-                                            currentProgress={getProgress(dua.id)}
-                                            onIncrement={() => incrementProgress(dua.id, dua.repeat)}
-                                            onReset={() => resetProgress(dua.id)}
-                                            onCopy={() => copyToClipboard(dua.arabic, dua.id)}
-                                            isCopied={copiedId === dua.id}
-                                        />
-                                    ))}
+                            <ScrollArea className="h-full">
+                                <div className="space-y-4 pb-4">
+                                    {category.duas.map((dua) => {
+                                        const currentProgress = getProgress(dua.id);
+                                        return (
+                                            <div
+                                                key={dua.id}
+                                                className="bg-[#052e2e] rounded-lg p-4 space-y-4"
+                                            >
+                                                {/* Arabic Text */}
+                                                <div className="text-right space-y-2">
+                                                    <p className="text-xl text-white leading-relaxed"
+                                                       style={{ fontFamily: 'traditional-arabic, serif' }}>
+                                                        {dua.arabic}
+                                                    </p>
+                                                </div>
+
+                                                {/* Translation */}
+                                                <div className="text-right">
+                                                    <p className="text-gray-300">
+                                                        {dua.translation}
+                                                    </p>
+                                                </div>
+
+                                                {/* Benefit */}
+                                                <div className="text-right">
+                                                    <p className="text-gray-400 text-sm">
+                                                        {dua.benefit}
+                                                    </p>
+                                                </div>
+
+                                                {/* Progress and Actions */}
+                                                <div className="flex items-center justify-between pt-2">
+                                                    <div className="flex gap-2">
+                                                        <button
+                                                            onClick={() => copyToClipboard(dua.arabic, dua.id)}
+                                                            className="p-2 rounded-full hover:bg-white/10 transition-colors"
+                                                        >
+                                                            <Copy className="w-5 h-5 text-white" />
+                                                        </button>
+                                                        <button
+                                                            onClick={() => resetProgress(dua.id)}
+                                                            className="p-2 rounded-full hover:bg-white/10 transition-colors"
+                                                        >
+                                                            <RotateCcw className="w-5 h-5 text-white" />
+                                                        </button>
+                                                    </div>
+                                                    <div className="flex items-center gap-4">
+                                                        <span className="text-white">
+                                                            {currentProgress} / {dua.repeat}
+                                                        </span>
+                                                        <button
+                                                            onClick={() => incrementProgress(dua.id, dua.repeat)}
+                                                            className={`px-4 py-2 rounded-lg transition-colors ${category.color} text-white`}
+                                                            disabled={currentProgress >= dua.repeat}
+                                                        >
+                                                            قراءة
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
                                 </div>
                             </ScrollArea>
                         </TabsContent>
                     ))}
                 </Tabs>
-            </Card>
+            </div>
         </div>
     );
 }
