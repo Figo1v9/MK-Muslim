@@ -3,14 +3,12 @@ import { Star, History, BookOpen, Play, Pause, Bookmark, BookmarkMinus, ArrowUpC
 import { useFirebaseData } from "../hooks/use-firebase-data";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 interface QuranProgress {
     juz: number;
     page: number;
-    percentage: number;
 }
 
 interface JuzInfo {
@@ -19,10 +17,10 @@ interface JuzInfo {
     startPage: number;
     endPage: number;
     startSurah: number;
-    endSurah?: number; // إضافة endSurah هنا
-    startAyah?: number; // بداية الآية
-    endAyah?: number;   // نهاية الآية
-    endSurahAyahCount?: number; // عدد آيات سورة النهاية لتحديد نهاية الجزء بدقة
+    endSurah?: number;
+    startAyah?: number;
+    endAyah?: number;
+    endSurahAyahCount?: number;
 }
 
 
@@ -38,7 +36,7 @@ const juzData: JuzInfo[] = [
     { id: 9, name: "الجزء التاسع", startPage: 162, endPage: 181, startSurah: 9, startAyah: 93, endSurah: 11, endSurahAyahCount: 5 }, // هود:5
     { id: 10, name: "الجزء العاشر", startPage: 182, endPage: 201, startSurah: 11, startAyah: 6, endSurah: 12, endSurahAyahCount: 52 }, // يوسف:52
     { id: 11, name: "الجزء الحادي عشر", startPage: 202, endPage: 221, startSurah: 12, startAyah: 53, endSurah: 13, endSurahAyahCount: 43 }, // الرعد:43
-    { id: 12, name: "الجزء الثاني عشر", startPage: 222, endPage: 241, startSurah: 13, endSurah: 15, endSurahAyahCount: 99 }, // الحجر:99 فعليا تبدا من الرعد:1 وليس الرعد:53
+    { id: 12, name: "الجزء الثاني عشر", startPage: 222, endPage: 241, startSurah: 13, startAyah: 1, endSurah: 15, endSurahAyahCount: 99 }, // الحجر:99 فعليا تبدا من الرعد:1 وليس الرعد:53
     { id: 13, name: "الجزء الثالث عشر", startPage: 242, endPage: 261, startSurah: 16, endSurah: 17, endSurahAyahCount: 111 }, // الاسراء:111 فعليا تبدا من النحل:1 وليس النحل: بعد الحجر
     { id: 14, name: "الجزء الرابع عشر", startPage: 262, endPage: 281, startSurah: 18, endSurah: 16, endSurahAyahCount: 128 }, // النحل:128 و الكهف قبل النحل! خطأ في الترتيب. الصحيح الكهف ثم مريم ثم طه
     { id: 15, name: "الجزء الخامس عشر", startPage: 282, endPage: 301, startSurah: 17, endSurah: 18, endSurahAyahCount: 74 }, // الكهف:74 خطأ. الاسراء قبل الكهف و ليس بعده. الصحيح الاسراء ثم الكهف
@@ -72,7 +70,6 @@ const BOOKMARKED_AYAH_KEY = "bookmarkedAyah";
 const defaultProgress: QuranProgress = {
     juz: 1,
     page: 1,
-    percentage: 0,
 };
 
 const QuranSection = () => {
@@ -212,13 +209,9 @@ const QuranSection = () => {
     const updateProgress = async (juz: number, page: number) => {
         if (!progress) return;
 
-        const totalPages = 604;
-        const percentage = (page / totalPages) * 100;
-
         await setProgress({
             juz,
             page,
-            percentage,
         });
     };
 
@@ -306,10 +299,8 @@ const QuranSection = () => {
 
 
     const continueReadingFromBookmark = () => {
-        if (bookmarkedAyah) { // تحقق من وجود علامة مرجعية أولاً
-            setSurahNo(bookmarkedAyah.surah); // انتقل إلى السورة المحفوظة
-
-            // بعد تحديث السورة، سيتم تشغيل useEffect المسؤولة عن التمرير للعلامة
+        if (bookmarkedAyah) {
+            setSurahNo(bookmarkedAyah.surah);
         } else {
             console.warn("No bookmark to continue from.");
         }
@@ -320,7 +311,7 @@ const QuranSection = () => {
     useEffect(() => {
         if (bookmarkedAyah && surahData.length > 0 && ayahRefs.current.length === surahData.length && bookmarkedAyah.surah === surahNo) {
             requestAnimationFrame(() => {
-                if (bookmarkedAyah && ayahRefs.current[bookmarkedAyah.ayah - 1]) { // تحقق هنا أيضاً قبل التمرير
+                if (bookmarkedAyah && ayahRefs.current[bookmarkedAyah.ayah - 1]) {
                     ayahRefs.current[bookmarkedAyah.ayah - 1].scrollIntoView({
                         behavior: 'smooth',
                         block: 'start',
@@ -357,29 +348,6 @@ const QuranSection = () => {
             }
         }
     }, [showMushaf, surahData, playingAyah, surahNo]);
-
-    // تحسين نسبة الإنجاز بناءً على آخر علامة حفظ
-    useEffect(() => {
-        if (bookmarkedAyah) {
-            const bookmarkedSurah = surahList.find(s => s.number === bookmarkedAyah.surah);
-            if (bookmarkedSurah) {
-                const bookmarkedJuzInfo = juzData.find(j => j.startSurah <= bookmarkedAyah.surah && (j.endSurah === undefined || j.endSurah >= bookmarkedAyah.surah));
-                if (bookmarkedJuzInfo) {
-                    // تقريبي: صفحة الجزء البداية + (رقم الآية المحفوظة / إجمالي آيات السورة * صفحات الجزء)
-                    // هذا تقدير بسيط وقد يحتاج تعديلًا ليكون أكثر دقة حسب توزيع الآيات والصفحات
-                    const juzPages = bookmarkedJuzInfo.endPage - bookmarkedJuzInfo.startPage + 1;
-                    const estimatedPage = bookmarkedJuzInfo.startPage + Math.floor((bookmarkedAyah.ayah / totalAyahInSurah) * juzPages);
-                    if (!isNaN(estimatedPage)) {
-                         updateProgress(bookmarkedJuzInfo.id, estimatedPage);
-                    }
-
-                }
-            }
-        } else if (progress && progress.page) {
-            // في حالة عدم وجود علامة مرجعية، استخدم الصفحة الأخيرة من التقدم العام
-             updateProgress(progress.juz, progress.page);
-        }
-    }, [bookmarkedAyah, totalAyahInSurah, surahList, juzData, progress, updateProgress]);
 
 
     const scrollToTop = () => {
@@ -446,20 +414,9 @@ const QuranSection = () => {
                         </Button>
                     </div>
                     <div className="space-y-4">
-                        <div className="flex justify-between items-center text-white/90">
-                            <span>نسبة الإنجاز</span>
-                            <span className="font-medium text-accent">
-                                {progress.percentage.toFixed(1)}%
-                            </span>
-                        </div>
-                        <Progress
-                            value={progress.percentage}
-                            className="h-2 bg-secondary/30"
-                        />
-
                         {showHistory && (
                             <div className="mt-4 space-y-2">
-                                {bookmarkedAyah && (bookmarkedAyah.surah !== surahNo) ? ( // تحقق هنا إذا كانت العلامة لسورة أخرى
+                                {bookmarkedAyah && (bookmarkedAyah.surah !== surahNo) ? (
                                     <Button
                                         variant="secondary"
                                         size="sm"
@@ -469,7 +426,7 @@ const QuranSection = () => {
                                         <Bookmark className="h-4 w-4" />
                                         {`إكمال من علامة الحفظ  (سورة ${surahList.find(s => s.number === bookmarkedAyah.surah)?.name || 'غير معروف'}، آية ${bookmarkedAyah.ayah})`}
                                     </Button>
-                                ): bookmarkedAyah && bookmarkedAyah.surah === surahNo ? ( // إذا كانت العلامة للسورة الحالية
+                                ): bookmarkedAyah && bookmarkedAyah.surah === surahNo ? (
                                     <Button
                                         variant="secondary"
                                         size="sm"
@@ -479,7 +436,7 @@ const QuranSection = () => {
                                         <Bookmark className="h-4 w-4" />
                                         {continueReadingLabel}
                                     </Button>
-                                ) : ( // لا توجد علامة حفظ
+                                ) : (
                                     <div className="mt-4 space-y-2 text-center text-white/70">
                                         {continueReadingLabel}
                                     </div>
