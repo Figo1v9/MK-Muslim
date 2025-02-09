@@ -3,9 +3,8 @@
 import { useState, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
-import { Copy, Check, BookOpen } from "lucide-react";
+import { Copy, Check, BookOpen, BookOpenText, Database, Wifi, WifiOff } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -13,6 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { toast } from "@/components/ui/use-toast";
 
 interface Category {
   id: number;
@@ -41,21 +41,114 @@ const HadithSection = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [isOnline, setIsOnline] = useState(true);
+  const [isSyncing, setIsSyncing] = useState(false);
+
+  // Check online status
+  useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    setIsOnline(navigator.onLine);
+
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  // IndexedDB setup
+  useEffect(() => {
+    const setupIndexedDB = async () => {
+      const request = indexedDB.open('HadithDB', 1);
+
+      request.onerror = () => {
+        console.error("Error opening IndexedDB");
+        setError("فشل في فتح قاعدة البيانات المحلية");
+      };
+
+      request.onupgradeneeded = (event: any) => {
+        const db = event.target.result;
+        
+        if (!db.objectStoreNames.contains('categories')) {
+          db.createObjectStore('categories', { keyPath: 'id' });
+        }
+        
+        if (!db.objectStoreNames.contains('hadiths')) {
+          db.createObjectStore('hadiths', { keyPath: 'id' });
+        }
+      };
+    };
+
+    setupIndexedDB();
+  }, []);
+
+  // Save data to IndexedDB
+  const saveToIndexedDB = async (storeName: string, data: any) => {
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open('HadithDB', 1);
+
+      request.onsuccess = (event: any) => {
+        const db = event.target.result;
+        const transaction = db.transaction(storeName, 'readwrite');
+        const store = transaction.objectStore(storeName);
+
+        if (Array.isArray(data)) {
+          data.forEach(item => store.put(item));
+        } else {
+          store.put(data);
+        }
+
+        transaction.oncomplete = () => resolve(true);
+        transaction.onerror = () => reject(false);
+      };
+    });
+  };
+
+  // Load data from IndexedDB
+  const loadFromIndexedDB = async (storeName: string): Promise<any[]> => {
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open('HadithDB', 1);
+
+      request.onsuccess = (event: any) => {
+        const db = event.target.result;
+        const transaction = db.transaction(storeName, 'readonly');
+        const store = transaction.objectStore(storeName);
+        const getAllRequest = store.getAll();
+
+        getAllRequest.onsuccess = () => resolve(getAllRequest.result);
+        getAllRequest.onerror = () => reject([]);
+      };
+    });
+  };
 
   const fetchCategories = async () => {
     try {
       setLoading(true);
-      const response = await fetch(
-        "https://hadeethenc.com/api/v1/categories/list/?language=ar"
-      );
-      if (!response.ok) {
-        throw new Error("فشل في تحميل التصنيفات");
-      }
-      const data = await response.json();
-      setCategories(data);
-      if (data.length > 0) {
-        setSelectedCategory(data[0].id);
-        fetchHadiths(data[0].id);
+      
+      if (isOnline) {
+        const response = await fetch(
+          "https://hadeethenc.com/api/v1/categories/list/?language=ar"
+        );
+        if (!response.ok) throw new Error("فشل في تحميل التصنيفات");
+        
+        const data = await response.json();
+        await saveToIndexedDB('categories', data);
+        setCategories(data);
+        
+        if (data.length > 0) {
+          setSelectedCategory(data[0].id);
+          fetchHadiths(data[0].id);
+        }
+      } else {
+        const localData = await loadFromIndexedDB('categories');
+        if (localData.length > 0) {
+          setCategories(localData);
+          setSelectedCategory(localData[0].id);
+          fetchHadiths(localData[0].id);
+        }
       }
     } catch (error: any) {
       console.error("Error fetching categories:", error);
@@ -68,29 +161,34 @@ const HadithSection = () => {
   const fetchHadiths = async (categoryId: number) => {
     try {
       setLoading(true);
-      const response = await fetch(
-        `https://hadeethenc.com/api/v1/hadeeths/list/?language=ar&category_id=${categoryId}&page=1&per_page=50`
-      );
-      if (!response.ok) {
-        throw new Error("فشل في تحميل الأحاديث");
-      }
-      const data = await response.json();
 
-      if (data && data.data) {
-        const hadithPromises = data.data.map(async (hadith: any) => {
-          const detailResponse = await fetch(
-            `https://hadeethenc.com/api/v1/hadeeths/one/?language=ar&id=${hadith.id}`
-          );
-          if (!detailResponse.ok) {
-            throw new Error("فشل في تحميل تفاصيل الحديث");
-          }
-          return detailResponse.json();
-        });
+      if (isOnline) {
+        const response = await fetch(
+          `https://hadeethenc.com/api/v1/hadeeths/list/?language=ar&category_id=${categoryId}&page=1&per_page=50`
+        );
+        if (!response.ok) throw new Error("فشل في تحميل الأحاديث");
+        
+        const data = await response.json();
 
-        const detailedHadiths = await Promise.all(hadithPromises);
-        setHadiths(detailedHadiths);
+        if (data && data.data) {
+          const hadithPromises = data.data.map(async (hadith: any) => {
+            const detailResponse = await fetch(
+              `https://hadeethenc.com/api/v1/hadeeths/one/?language=ar&id=${hadith.id}`
+            );
+            if (!detailResponse.ok) throw new Error("فشل في تحميل تفاصيل الحديث");
+            return detailResponse.json();
+          });
+
+          const detailedHadiths = await Promise.all(hadithPromises);
+          await saveToIndexedDB('hadiths', detailedHadiths);
+          setHadiths(detailedHadiths);
+        }
       } else {
-        setHadiths([]);
+        const localHadiths = await loadFromIndexedDB('hadiths');
+        const categoryHadiths = localHadiths.filter(
+          (hadith: Hadith) => hadith.category_id === categoryId
+        );
+        setHadiths(categoryHadiths);
       }
     } catch (error: any) {
       console.error("Error fetching hadiths:", error);
@@ -111,9 +209,18 @@ const HadithSection = () => {
     try {
       await navigator.clipboard.writeText(text);
       setCopiedId(id);
+      toast({
+        title: "تم النسخ بنجاح",
+        duration: 2000,
+      });
       setTimeout(() => setCopiedId(null), 2000);
     } catch (err: any) {
       console.error("Failed to copy text: ", err);
+      toast({
+        title: "فشل النسخ",
+        variant: "destructive",
+        duration: 2000,
+      });
     }
   };
 
@@ -125,8 +232,8 @@ const HadithSection = () => {
 
   if (error) {
     return (
-      <div className="container mx-auto px-4 py-8">
-        <Card className="p-6 text-center">
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-emerald-950 to-teal-950">
+        <Card className="p-6 text-center bg-white/5 backdrop-blur-xl border-white/10">
           <p className="text-destructive">{error}</p>
         </Card>
       </div>
@@ -134,112 +241,150 @@ const HadithSection = () => {
   }
 
   return (
-    <div className="min-h-screen" style={{ background: 'linear-gradient(to bottom, #003D2D, #005E59)' }}>
+    <div className="min-h-screen bg-gradient-to-b from-emerald-950 to-teal-950">
       <div className="container mx-auto px-4 py-8">
-        <div className="text-center mb-12">
+        <div className="text-center mb-8">
           <h1 className="text-4xl font-bold text-white mb-4">الأحاديث النبوية</h1>
-        </div>
-
-        <Card className="bg-[#00241B]/90 backdrop-blur-xl border-white/10">
-          <div className="p-6">
-            {loading ? (
-              <div className="space-y-4">
-                <Skeleton className="h-10 w-full" />
-                <Skeleton className="h-[400px] w-full" />
+          <div className="flex items-center justify-center gap-2">
+            {isOnline ? (
+              <div className="flex items-center gap-1 text-emerald-400">
+                <Wifi className="h-4 w-4" />
+                <span className="text-sm">متصل</span>
               </div>
             ) : (
-              <div className="space-y-6">
-                <Select
-                  value={selectedCategory?.toString()}
-                  onValueChange={handleCategoryChange}
-                >
-                  <SelectTrigger className="bg-[#001F19] text-white border-white/10 h-14">
-                    <SelectValue placeholder="اختر التصنيف" />
-                  </SelectTrigger>
-                  <SelectContent className="bg-[#001F19] border-white/10">
-                    {categories.map((category) => (
-                      <SelectItem
-                        key={category.id}
-                        value={category.id.toString()}
-                        className="text-white hover:bg-white/10 focus:bg-white/10 cursor-pointer py-3"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span>{category.title}</span>
-                          <span className="text-xs opacity-70">
-                            ({category.hadeeths_count})
-                          </span>
-                        </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-
-                <ScrollArea className="h-[calc(100vh-300px)]">
-                  <div className="space-y-6">
-                    {hadiths.map((hadith) => (
-                      <div key={hadith.id} className="bg-[#001F19]/80 rounded-lg p-6 border border-white/10">
-                        <div className="flex justify-between items-start">
-                          <h3 className="text-xl font-bold text-white mb-4">
-                            {hadith.title}
-                          </h3>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => copyToClipboard(hadith.hadeeth, hadith.id)}
-                            className="text-white hover:bg-white/10"
-                          >
-                            {copiedId === hadith.id ? (
-                              <Check className="h-4 w-4" />
-                            ) : (
-                              <Copy className="h-4 w-4" />
-                            )}
-                          </Button>
-                        </div>
-
-                        <div className="text-lg leading-relaxed text-white mb-4">
-                          {hadith.hadeeth}
-                        </div>
-
-                        <div className="text-emerald-400 text-sm font-medium mb-2">
-                          {hadith.attribution}
-                        </div>
-
-                        <div className="text-white/70 text-sm mb-6">
-                          درجة الحديث: {hadith.grade}
-                        </div>
-
-                        {hadith.explanation && (
-                          <div className="bg-emerald-950/50 rounded-lg p-6 mb-6 border border-emerald-900/50">
-                            <h4 className="font-bold mb-3 text-white flex items-center gap-2">
-                              <BookOpen className="h-5 w-5" />
-                              شرح الحديث:
-                            </h4>
-                            <p className="text-white/80 leading-relaxed">
-                              {hadith.explanation}
-                            </p>
-                          </div>
-                        )}
-
-                        {hadith.hints && hadith.hints.length > 0 && (
-                          <div className="mt-6">
-                            <h4 className="font-bold mb-3 text-white">الفوائد:</h4>
-                            <ul className="list-disc list-inside space-y-2">
-                              {hadith.hints.map((hint, index) => (
-                                <li key={index} className="text-white/70">
-                                  {hint}
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </ScrollArea>
+              <div className="flex items-center gap-1 text-yellow-400">
+                <WifiOff className="h-4 w-4" />
+                <span className="text-sm">غير متصل</span>
               </div>
             )}
           </div>
-        </Card>
+        </div>
+
+        <div className="max-w-4xl mx-auto">
+          {loading ? (
+            <div className="space-y-4">
+              <Skeleton className="h-14 w-full" />
+              <Skeleton className="h-[400px] w-full" />
+            </div>
+          ) : (
+            <div className="space-y-6">
+              <Select
+                value={selectedCategory?.toString()}
+                onValueChange={handleCategoryChange}
+              >
+                <SelectTrigger className="bg-white/5 text-white border-white/10 h-14 backdrop-blur-xl">
+                  <SelectValue placeholder="اختر التصنيف" />
+                </SelectTrigger>
+                <SelectContent className="bg-emerald-950/95 border-white/10 backdrop-blur-xl">
+                  {categories.map((category) => (
+                    <SelectItem
+                      key={category.id}
+                      value={category.id.toString()}
+                      className="text-white hover:bg-white/10 focus:bg-white/10 cursor-pointer py-3"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span>{category.title}</span>
+                        <span className="text-xs opacity-70">
+                          ({category.hadeeths_count})
+                        </span>
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <div className="space-y-8">
+                {hadiths.map((hadith) => (
+                  <div
+                    key={hadith.id}
+                    className="bg-white/5 rounded-xl p-6 backdrop-blur-xl border border-white/10 transition-all hover:border-white/20"
+                  >
+                    <div className="flex justify-between items-start gap-4">
+                      <h3 className="text-xl font-bold text-white mb-4">
+                        {hadith.title}
+                      </h3>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => copyToClipboard(hadith.hadeeth, hadith.id)}
+                        className="text-white hover:bg-white/10"
+                      >
+                        {copiedId === hadith.id ? (
+                          <Check className="h-4 w-4" />
+                        ) : (
+                          <Copy className="h-4 w-4" />
+                        )}
+                      </Button>
+                    </div>
+
+                    <div className="text-lg leading-relaxed text-white mb-4">
+                      {hadith.hadeeth}
+                    </div>
+
+                    <div className="text-emerald-400 text-sm font-medium mb-2">
+                      {hadith.attribution}
+                    </div>
+
+                    <div className="text-white/70 text-sm mb-6">
+                      درجة الحديث: {hadith.grade}
+                    </div>
+
+                    {hadith.explanation && (
+                      <div className="bg-emerald-900/30 rounded-xl p-6 mb-6 border border-emerald-600/20 backdrop-blur-sm">
+                        <h4 className="font-bold mb-3 text-white flex items-center gap-2">
+                          <BookOpen className="h-5 w-5 text-emerald-400" />
+                          شرح الحديث:
+                        </h4>
+                        <p className="text-white/90 leading-relaxed">
+                          {hadith.explanation}
+                        </p>
+                      </div>
+                    )}
+
+                    {hadith.words_meanings && hadith.words_meanings.length > 0 && (
+                      <div className="bg-teal-900/30 rounded-xl p-6 mb-6 border border-teal-600/20 backdrop-blur-sm">
+                        <h4 className="font-bold mb-4 text-white flex items-center gap-2">
+                          <BookOpenText className="h-5 w-5 text-teal-400" />
+                          معاني المفردات:
+                        </h4>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          {hadith.words_meanings.map((item, index) => (
+                            <div
+                              key={index}
+                              className="flex items-center gap-2 text-white/90"
+                            >
+                              <span className="font-bold text-teal-400">
+                                {item.word}:
+                              </span>
+                              <span>{item.meaning}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {hadith.hints && hadith.hints.length > 0 && (
+                      <div className="mt-6">
+                        <h4 className="font-bold mb-4 text-white">الفوائد:</h4>
+                        <ul className="space-y-3">
+                          {hadith.hints.map((hint, index) => (
+                            <li
+                              key={index}
+                              className="text-white/90 flex items-start gap-2"
+                            >
+                              <span className="text-emerald-400 mt-1">•</span>
+                              {hint}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
