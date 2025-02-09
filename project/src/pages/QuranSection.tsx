@@ -7,8 +7,26 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
-// ... (بقية تعريفات الواجهات وبيانات الأجزاء والسور كما هي في الكود الأصلي)
-const juzData = [
+interface QuranProgress {
+    juz: number;
+    page: number;
+    percentage: number;
+    lastRead: {
+        juz: number;
+        page: number;
+        timestamp: number;
+    }[];
+}
+
+interface JuzInfo {
+    id: number;
+    name: string;
+    startPage: number;
+    endPage: number;
+    startSurah: number;
+}
+
+const juzData: JuzInfo[] = [
     { id: 1, name: "الجزء الأول", startPage: 1, endPage: 21, startSurah: 1 },
     { id: 2, name: "الجزء الثاني", startPage: 22, endPage: 41, startSurah: 2 },
     { id: 3, name: "الجزء الثالث", startPage: 42, endPage: 61, startSurah: 2 },
