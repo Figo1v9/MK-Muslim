@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { Star, History, BookOpen, Maximize2, Minimize2 } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { Star, History, BookOpen, Maximize2, Minimize2, Play, Pause } from "lucide-react";
 import { useFirebaseData } from "../hooks/use-firebase-data";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -188,12 +188,14 @@ const defaultProgress: QuranProgress = {
 
 const QuranSection = () => {
     const [showHistory, setShowHistory] = useState(false);
-    const [showMushaf, setShowMushaf] = useState(false); // State لتعيين حالة عرض المصحف (تم تصحيح الاسم)
+    const [showMushaf, setShowMushaf] = useState(false);
     const [isFullscreen, setIsFullscreen] = useState(false);
-    const [surahData, setSurahData] = useState<any>(null);
+    const [surahData, setSurahData] = useState<any>([]);
     const [surahNo, setSurahNo] = useState<number>(1);
     const [apiLoading, setApiLoading] = useState<boolean>(false);
-
+    const [playingAyah, setPlayingAyah] = useState<number | null>(null);
+    const audioRefs = useRef<HTMLAudioElement[]>([]);
+    const [totalAyahInSurah, setTotalAyahInSurah] = useState<number>(0);
 
     const { data: progress, updateData: setProgress, loading: progressLoading } = useFirebaseData<QuranProgress>("quranProgress", defaultProgress);
     const { data: favoriteJuz, updateData: setFavoriteJuz, loading: favoritesLoading } = useFirebaseData<string[]>("favoriteJuz", []);
@@ -224,15 +226,29 @@ const QuranSection = () => {
         const fetchSurah = async () => {
             setApiLoading(true);
             try {
-                const response = await fetch(`https://quranapi.pages.dev/api/${surahNo}.json`);
-                if (!response.ok) {
-                    throw new Error(`HTTP error! status: ${response.status}`);
+                const metadataResponse = await fetch(`https://quranapi.pages.dev/api/${surahNo}.json`);
+                if (!metadataResponse.ok) {
+                    throw new Error(`HTTP error! status: ${metadataResponse.status} fetching surah metadata`);
                 }
-                const data = await response.json();
-                setSurahData(data);
+                const metadata = await metadataResponse.json();
+                setTotalAyahInSurah(metadata.totalAyah);
+
+                const ayahsData = [];
+                for (let ayahNo = 1; ayahNo <= metadata.totalAyah; ayahNo++) {
+                    const ayahResponse = await fetch(`https://quranapi.pages.dev/api/${surahNo}/${ayahNo}.json`);
+                    if (!ayahResponse.ok) {
+                        throw new Error(`HTTP error! status: ${ayahResponse.status} fetching ayah ${ayahNo}`);
+                    }
+                    const ayah = await ayahResponse.json();
+                    ayahsData.push(ayah);
+                }
+                setSurahData(ayahsData);
+                setPlayingAyah(null);
+                audioRefs.current = [];
             } catch (error) {
                 console.error("Fetching surah failed:", error);
-                setSurahData(null);
+                setSurahData([]);
+                setTotalAyahInSurah(0);
             } finally {
                 setApiLoading(false);
             }
@@ -269,7 +285,7 @@ const QuranSection = () => {
         if (!progress) return;
 
         setSurahNo(juz.startSurah);
-        setShowMushaf(true); // تم التأكد من استخدام دالة التعيين الصحيحة للحالة
+        setShowMushaf(true);
 
         const savedState = localStorage.getItem(LOCALSTORAGE_KEY);
         if (savedState) {
@@ -310,6 +326,39 @@ const QuranSection = () => {
 
     const handleSurahChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
         setSurahNo(Number(event.target.value));
+    };
+
+
+    const playAudio = (ayahIndex: number) => {
+        const ayahNumber = ayahIndex + 1;
+        const misharyAudio = surahData[ayahIndex]?.audio?.[1];
+        const audioUrl = misharyAudio?.url;
+
+        if (!audioUrl) {
+            console.error(`Audio URL for Mishary not found for ayah ${ayahNumber}`);
+            return;
+        }
+
+        if (playingAyah !== null && playingAyah !== ayahNumber) {
+            pauseAudio(playingAyah - 1);
+        }
+
+        setPlayingAyah(ayahNumber);
+
+        const audio = audioRefs.current[ayahIndex];
+        if (audio) {
+            audio.src = audioUrl;
+            audio.play().catch(error => console.error("Failed to play audio:", error));
+        }
+    };
+
+    const pauseAudio = (ayahIndex: number) => {
+        setPlayingAyah(null);
+        const audio = audioRefs.current[ayahIndex];
+        if (audio) {
+            audio.pause();
+            audio.currentTime = 0;
+        }
     };
 
 
@@ -429,20 +478,31 @@ const QuranSection = () => {
                                     </select>
                                 </div>
                                 <span className="text-lg font-medium text-white ml-4">
-                                    {surahData?.surahNameArabicLong || 'السورة'}
+                                    {surahList.find(surah => surah.number === surahNo)!.name}
                                 </span>
                             </div>
                             <div className="space-y-6">
-                                {surahData ? (
+                                {surahData && surahData.length > 0 ? (
                                     <div className="space-y-4 text-center">
-                                        {surahData.arabic1.map((ayah: string, index: number) => (
+                                        {surahData.map((ayahData: any, index: number) => (
                                             <div key={index} className="space-y-2 mb-8">
                                                 <p className="text-2xl font-semibold text-white leading-loose" style={{ lineHeight: '2.5rem' }}>
-                                                    {ayah} <span className="text-sm text-accent">﴿{index + 1}﴾</span>
+                                                    {ayahData.arabic1} <span className="text-sm text-accent">﴿{ayahData.ayahNo}﴾</span>
                                                 </p>
                                                 <p className="text-sm text-white/70">
-                                                    {surahData.english[index]}
+                                                    {ayahData.english}
                                                 </p>
+                                                <div className="flex justify-center items-center space-x-4 mt-2">
+                                                    <audio ref={(element) => (audioRefs.current[index] = element!)} />
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        onClick={() => playingAyah === ayahData.ayahNo ? pauseAudio(index) : playAudio(index)}
+                                                        className="text-white hover:bg-primary/20"
+                                                    >
+                                                        {playingAyah === ayahData.ayahNo ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
+                                                    </Button>
+                                                </div>
                                                 <hr className="border-t border-white/10" />
                                             </div>
                                         ))}
