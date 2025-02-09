@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Star, History, BookOpen, Maximize2, Minimize2, Play, Pause } from "lucide-react";
+import { Star, History, BookOpen, Play, Pause, Bookmark, BookmarkMinus, ArrowUpCircle } from "lucide-react"; // استبدال ArrowUp بـ ArrowUpCircle
 import { useFirebaseData } from "../hooks/use-firebase-data";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -178,7 +178,8 @@ const surahList = [
 
 
 const LOCALSTORAGE_KEY = "quranReaderState";
-const SURAH_CACHE_KEY = "surahDataCache"; // مفتاح التخزين المؤقت للسور
+const SURAH_CACHE_KEY = "surahDataCache";
+const BOOKMARKED_AYAH_KEY = "bookmarkedAyah";
 
 const defaultProgress: QuranProgress = {
     juz: 1,
@@ -189,14 +190,18 @@ const defaultProgress: QuranProgress = {
 
 const QuranSection = () => {
     const [showHistory, setShowHistory] = useState(false);
-    const [showMushaf, setShowMushaf] = useState(false);
-    const [isFullscreen, setIsFullscreen] = useState(false);
+    const [showMushaf, setShowMushaf] = useState(true);
     const [surahData, setSurahData] = useState<any>([]);
     const [surahNo, setSurahNo] = useState<number>(1);
     const [apiLoading, setApiLoading] = useState<boolean>(false);
     const [playingAyah, setPlayingAyah] = useState<number | null>(null);
     const audioRefs = useRef<HTMLAudioElement[]>([]);
     const [totalAyahInSurah, setTotalAyahInSurah] = useState<number>(0);
+    const [bookmarkedAyah, setBookmarkedAyah] = useState<{ surah: number, ayah: number } | null>(null);
+    const ayahRefs = useRef<HTMLElement[]>([]);
+    const scrollRef = useRef<HTMLDivElement>(null);
+    const [isScrollVisible, setIsScrollVisible] = useState(false);
+
 
     const { data: progress, updateData: setProgress, loading: progressLoading } = useFirebaseData<QuranProgress>("quranProgress", defaultProgress);
     const { data: favoriteJuz, updateData: setFavoriteJuz, loading: favoritesLoading } = useFirebaseData<string[]>("favoriteJuz", []);
@@ -210,6 +215,11 @@ const QuranSection = () => {
                 ...parsedState
             });
         }
+
+        const savedBookmark = localStorage.getItem(BOOKMARKED_AYAH_KEY);
+        if (savedBookmark) {
+            setBookmarkedAyah(JSON.parse(savedBookmark));
+        }
     }, []);
 
     useEffect(() => {
@@ -222,6 +232,10 @@ const QuranSection = () => {
         }
     }, [progress]);
 
+    useEffect(() => {
+        localStorage.setItem(BOOKMARKED_AYAH_KEY, JSON.stringify(bookmarkedAyah));
+    }, [bookmarkedAyah]);
+
 
     useEffect(() => {
         const fetchSurah = async () => {
@@ -230,13 +244,13 @@ const QuranSection = () => {
             const cachedSurah = cachedData[surahNo];
 
             if (cachedSurah) {
-                // إذا كانت السورة موجودة في الذاكرة المؤقتة، استخدمها مباشرة
                 setSurahData(cachedSurah.ayahs);
                 setTotalAyahInSurah(cachedSurah.totalAyah);
-                setApiLoading(false); // لا يوجد تحميل API لأن البيانات من الذاكرة المؤقتة
+                setApiLoading(false);
                 setPlayingAyah(null);
                 audioRefs.current = [];
-                return; // مهم للخروج من الدالة مبكرًا
+                ayahRefs.current = [];
+                return;
             }
 
 
@@ -263,7 +277,6 @@ const QuranSection = () => {
                 }
                 const ayahsData = await Promise.all(ayahPromises);
 
-                // تحديث الذاكرة المؤقتة بعد جلب البيانات
                 cachedData[surahNo] = {
                     totalAyah: metadata.totalAyah,
                     ayahs: ayahsData,
@@ -274,6 +287,7 @@ const QuranSection = () => {
                 setSurahData(ayahsData);
                 setPlayingAyah(null);
                 audioRefs.current = [];
+                ayahRefs.current = [];
             } catch (error) {
                 console.error("Fetching surah failed:", error);
                 setSurahData([]);
@@ -285,6 +299,13 @@ const QuranSection = () => {
 
         fetchSurah();
     }, [surahNo]);
+
+    useEffect(() => {
+        if (showMushaf && scrollRef.current) {
+            scrollRef.current.scrollTo(0, 0);
+        }
+         setPlayingAyah(null);
+    }, [surahNo, showMushaf]);
 
 
     const updateProgress = async (juz: number, page: number) => {
@@ -390,6 +411,84 @@ const QuranSection = () => {
         }
     };
 
+    const toggleBookmark = (ayahNumber: number) => {
+        if (bookmarkedAyah && bookmarkedAyah.ayah === ayahNumber && bookmarkedAyah.surah === surahNo) {
+            setBookmarkedAyah(null);
+        } else {
+            setBookmarkedAyah({ surah: surahNo, ayah: ayahNumber });
+        }
+    };
+
+    const continueReadingFromBookmark = () => {
+        if (bookmarkedAyah && ayahRefs.current.length > 0 && bookmarkedAyah.surah === surahNo) {
+            const ayahRefIndex = bookmarkedAyah.ayah - 1;
+            if (ayahRefs.current[ayahRefIndex] && ayahRefs.current[ayahRefIndex].scrollIntoView) {
+                ayahRefs.current[ayahRefIndex].scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'start',
+                });
+                setPlayingAyah(bookmarkedAyah.ayah);
+            } else {
+                console.error(`Ref for bookmarked ayah ${bookmarkedAyah.ayah} not found.`);
+            }
+        }
+        setShowHistory(false);
+    };
+
+
+    useEffect(() => {
+        if (bookmarkedAyah && surahData.length > 0 && ayahRefs.current.length === surahData.length && bookmarkedAyah.surah === surahNo) {
+            requestAnimationFrame(() => {
+                continueReadingFromBookmark();
+            });
+        }
+    }, [bookmarkedAyah, surahData, surahNo]);
+
+
+    const goToNextSurah = () => {
+        if (surahNo < 114) {
+            setSurahNo(surahNo + 1);
+            setShowMushaf(true);
+        }
+    };
+
+
+    const handlePageChange = (page: number, juzId: number) => {
+        updateProgress(juzId, page);
+    };
+
+
+    useEffect(() => {
+        if (showMushaf && surahData.length > 0) {
+            const viewedAyah = playingAyah || 1;
+            const surah = surahList.find(s => s.number === surahNo);
+            const juzInfo = juzData.find(j => j.startSurah <= surahNo && j.endSurah >= surahNo);
+            if (surah && juzInfo) {
+                const startPage = juzInfo.startPage;
+                const currentPage = startPage + Math.floor((viewedAyah -1 ) / 15);
+                updateProgress(juzInfo.id, currentPage);
+            }
+        }
+    }, [showMushaf, surahData, playingAyah, surahNo]);
+
+
+    const scrollToTop = () => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    useEffect(() => {
+        const handleScroll = () => {
+            if (window.scrollY > 300) {
+                setIsScrollVisible(true);
+            } else {
+                setIsScrollVisible(false);
+            }
+        };
+
+        window.addEventListener('scroll', handleScroll);
+        return () => window.removeEventListener('scroll', handleScroll);
+    }, []);
+
 
     if (progressLoading || favoritesLoading || apiLoading) {
         return (
@@ -408,25 +507,20 @@ const QuranSection = () => {
 
     if (!progress || !favoriteJuz) return null;
 
+    const currentSurahName = surahList.find(surah => surah.number === surahNo)?.name || "غير معروف";
+    const bookmarkedAyahData = bookmarkedAyah && bookmarkedAyah.surah === surahNo ? surahData[bookmarkedAyah.ayah - 1] : null;
+    const continueReadingLabel = bookmarkedAyahData
+        ? `إكمال من علامة الحفظ (${currentSurahName}، آية ${bookmarkedAyah.ayah})`
+        : progress.lastRead && progress.lastRead.length > 0
+            ? `تابع آخر قراءة`
+            : `لا يوجد قراءة سابقة`;
+
+
     return (
-        <div className="space-y-6">
+        <div className="space-y-6 relative">
             <header className="fixed top-0 left-0 right-0 z-50 bg-gradient-to-b from-background to-background/80 backdrop-blur-lg border-b border-border/40 px-6 py-3">
                 <div className="max-w-7xl mx-auto flex justify-between items-center">
                     <h1 className="text-3xl font-bold text-center text-white">القرآن الكريم</h1>
-                    {showMushaf && (
-                        <Button
-                            variant="outline"
-                            size="icon"
-                            onClick={() => setIsFullscreen(!isFullscreen)}
-                            className="hover:bg-primary/20"
-                        >
-                            {isFullscreen ? (
-                                <Minimize2 className="h-4 w-4" />
-                            ) : (
-                                <Maximize2 className="h-4 w-4" />
-                            )}
-                        </Button>
-                    )}
                 </div>
             </header>
 
@@ -441,7 +535,7 @@ const QuranSection = () => {
                             className="flex items-center gap-2 hover:bg-primary/20"
                         >
                             <History className="h-4 w-4" />
-                            سجل القراءة
+                            تابع القراءة
                         </Button>
                     </div>
                     <div className="space-y-4">
@@ -461,18 +555,33 @@ const QuranSection = () => {
                             </p>
                         </div>
 
-                        {showHistory && progress.lastRead && progress.lastRead.length > 0 && (
+                        {showHistory && (
                             <div className="mt-4 space-y-2">
-                                <h3 className="font-semibold mb-2 text-white/90">آخر القراءات:</h3>
-                                {progress.lastRead.map((entry, index) => (
-                                    <div key={index} className="text-sm text-white/70">
-                                        <p>
-                                            {juzData[entry.juz - 1]?.name}، صفحة {entry.page}
-                                            <br />
-                                            <span className="text-xs">{formatDate(entry.timestamp)}</span>
-                                        </p>
+                                {bookmarkedAyah && bookmarkedAyah.surah === surahNo && (
+                                    <Button
+                                        variant="secondary"
+                                        size="sm"
+                                        onClick={continueReadingFromBookmark}
+                                        className="flex items-center gap-2 hover:bg-primary/40 w-full justify-center"
+                                    >
+                                        <Bookmark className="h-4 w-4" />
+                                        {continueReadingLabel}
+                                    </Button>
+                                )}
+                                {progress.lastRead && progress.lastRead.length > 0 && (!bookmarkedAyah || bookmarkedAyah.surah !== surahNo) && (
+                                    <div className="mt-4 space-y-2">
+                                        <h3 className="font-semibold mb-2 text-white/90">آخر القراءات:</h3>
+                                        {progress.lastRead.map((entry, index) => (
+                                            <div key={index} className="text-sm text-white/70">
+                                                <p>
+                                                    {juzData[entry.juz - 1]?.name}، صفحة {entry.page}
+                                                    <br />
+                                                    <span className="text-xs">{formatDate(entry.timestamp)}</span>
+                                                </p>
+                                            </div>
+                                        ))}
                                     </div>
-                                ))}
+                                )}
                             </div>
                         )}
                     </div>
@@ -491,7 +600,7 @@ const QuranSection = () => {
                     </div>
 
                     {showMushaf ? (
-                        <div className="space-y-4">
+                        <div className="space-y-4" ref={scrollRef}>
                             <div className="flex justify-between items-center mb-4">
                                 <div className="flex-1">
                                     <select
@@ -507,14 +616,14 @@ const QuranSection = () => {
                                     </select>
                                 </div>
                                 <span className="text-lg font-medium text-white ml-4">
-                                    {surahList.find(surah => surah.number === surahNo)!.name}
+                                    {currentSurahName}
                                 </span>
                             </div>
                             <div className="space-y-6">
                                 {surahData && surahData.length > 0 ? (
                                     <div className="space-y-4 text-center">
                                         {surahData.map((ayahData: any, index: number) => (
-                                            <div key={index} className="space-y-2 mb-8">
+                                            <div key={index} className="space-y-2 mb-8 relative" ref={(element) => (ayahRefs.current[index] = element!)}>
                                                 <p className="text-2xl font-semibold text-white leading-loose" style={{ lineHeight: '2.5rem' }}>
                                                     {ayahData.arabic1} <span className="text-sm text-accent">﴿{ayahData.ayahNo}﴾</span>
                                                 </p>
@@ -533,8 +642,25 @@ const QuranSection = () => {
                                                     </Button>
                                                 </div>
                                                 <hr className="border-t border-white/10" />
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    onClick={() => toggleBookmark(ayahData.ayahNo)}
+                                                    className="text-white/70 hover:text-accent absolute bottom-2 left-2 rtl:right-2 hover:bg-primary/20 rounded-full"
+                                                    >
+                                                    {bookmarkedAyah && bookmarkedAyah.ayah === ayahData.ayahNo && bookmarkedAyah.surah === surahNo ? (
+                                                        <BookmarkMinus className="h-4 w-4 fill-accent text-accent" />
+                                                    ) : (
+                                                        <Bookmark className="h-4 w-4" />
+                                                    )}
+                                                </Button>
                                             </div>
                                         ))}
+                                        {surahNo < 114 && (
+                                            <Button variant="secondary" className="mt-4 w-full" onClick={goToNextSurah}>
+                                                السورة التالية ({surahList.find(s => s.number === surahNo + 1)?.name})
+                                            </Button>
+                                        )}
                                     </div>
                                 ) : (
                                     <div className="absolute inset-0 flex items-center justify-center bg-secondary/20 rounded-lg">
@@ -603,6 +729,16 @@ const QuranSection = () => {
                     )}
                 </Card>
             </div>
+            {isScrollVisible && (
+                <Button
+                    onClick={scrollToTop}
+                    variant="ghost"
+                    size="icon"
+                    className="fixed bottom-4 right-4 z-50 shadow-md hover:bg-secondary/30 text-white rounded-full bg-white/10 flex items-center justify-center"
+                >
+                    <ArrowUpCircle className="h-5 w-5" /> {/* تم استخدام ArrowUpCircle هنا */}
+                </Button>
+            )}
         </div>
     );
 };
