@@ -417,18 +417,13 @@ const QuranSection = () => {
     };
 
     const toggleBookmark = async (ayahNumber: number) => {
+        if (!progress) return;
+
         if (bookmarkedAyah && bookmarkedAyah.ayah === ayahNumber && bookmarkedAyah.surah === surahNo) {
             console.log("إزالة العلامة المرجعية: السورة", surahNo, "الآية", ayahNumber);
             setBookmarkedAyah(null);
-             // عند إزالة العلامة المرجعية، يمكنك تحديث 'آخر قراءة' إذا أردت. هنا سنقوم بتحديثها لآخر صفحة قرأها المستخدم فقط.
-            if (progress) {
-                 await setProgress({
-                    ...progress,
-                    lastRead: progress.lastRead?.map((item, index) => index === 0 ? {...item, surah: undefined, ayah: undefined} : item)
-                 });
-             }
-
-
+            // عند إزالة العلامة المرجعية، يمكنك تحديث 'آخر قراءة' إذا أردت. هنا سنقوم بترك آخر قراءة كما هي بناءً على طلب المستخدم.
+            // لان المستخدم طلب بشكل ثابت اخر قراءة حتى يتم تغير العلامة
         } else {
             const newBookmark = { surah: surahNo, ayah: ayahNumber };
             console.log("إضافة علامة مرجعية: السورة", surahNo, "الآية", ayahNumber, newBookmark);
@@ -436,27 +431,24 @@ const QuranSection = () => {
 
             // تحديث 'آخر قراءة' في الـ progress بمعلومات الآية والسورة عند وضع علامة حفظ
             const currentSurahName = surahList.find(s => s.number === surahNo)?.name || "غير معروف";
-            if (progress) {
-                const totalPages = 604;
-                const juzInfo = juzData.find(j => j.startSurah <= surahNo && j.endSurah >= juz.endSurah);
-                const page = juzInfo ? juzInfo.startPage + Math.floor((ayahNumber - 1) / 15) : progress.page;
+            const juzInfo = juzData.find(j => j.startSurah <= surahNo && j.endSurah >= surahNo);
+            const page = juzInfo ? juzInfo.startPage + Math.floor((ayahNumber - 1) / 15) : progress.page;
 
-                const newLastRead = [
-                    {
-                        juz: juzInfo?.id || progress.juz,
-                        page: page,
-                        timestamp: Date.now(),
-                        surah: currentSurahName,
-                        ayah: ayahNumber,
-                    },
-                    ...(progress.lastRead || []).slice(0, 4)
-                ];
+            const newLastRead = [
+                {
+                    juz: juzInfo?.id || progress.juz,
+                    page: page,
+                    timestamp: Date.now(),
+                    surah: currentSurahName,
+                    ayah: ayahNumber,
+                },
+                ...(progress.lastRead || []).slice(0, 4)
+            ];
 
-                await setProgress({
-                    ...progress,
-                    lastRead: newLastRead,
-                });
-            }
+            await setProgress({
+                ...progress,
+                lastRead: newLastRead,
+            });
         }
     };
 
