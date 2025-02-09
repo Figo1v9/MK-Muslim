@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Star, History, BookOpen, Play, Pause, Bookmark, BookmarkMinus, ArrowUpCircle } from "lucide-react"; // استبدال ArrowUp بـ ArrowUpCircle
+import { Star, History, BookOpen, Play, Pause, Bookmark, BookmarkMinus, ArrowUpCircle } from "lucide-react";
 import { useFirebaseData } from "../hooks/use-firebase-data";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -736,7 +736,7 @@ const QuranSection = () => {
                     size="icon"
                     className="fixed bottom-4 right-4 z-50 shadow-md hover:bg-secondary/30 text-white rounded-full bg-white/10 flex items-center justify-center"
                 >
-                    <ArrowUpCircle className="h-5 w-5" /> {/* تم استخدام ArrowUpCircle هنا */}
+                    <ArrowUpCircle className="h-5 w-5" />
                 </Button>
             )}
         </div>
