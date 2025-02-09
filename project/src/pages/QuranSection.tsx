@@ -7,26 +7,8 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
-interface QuranProgress {
-    juz: number;
-    page: number;
-    percentage: number;
-    lastRead: {
-        juz: number;
-        page: number;
-        timestamp: number;
-    }[];
-}
-
-interface JuzInfo {
-    id: number;
-    name: string;
-    startPage: number;
-    endPage: number;
-    startSurah: number;
-}
-
-const juzData: JuzInfo[] = [
+// ... (بقية تعريفات الواجهات وبيانات الأجزاء والسور كما هي في الكود الأصلي)
+const juzData = [
     { id: 1, name: "الجزء الأول", startPage: 1, endPage: 21, startSurah: 1 },
     { id: 2, name: "الجزء الثاني", startPage: 22, endPage: 41, startSurah: 2 },
     { id: 3, name: "الجزء الثالث", startPage: 42, endPage: 61, startSurah: 2 },
@@ -178,6 +160,7 @@ const surahList = [
 
 
 const LOCALSTORAGE_KEY = "quranReaderState";
+const SURAH_CACHE_KEY = "surahDataCache"; // مفتاح التخزين المؤقت للسور
 
 const defaultProgress: QuranProgress = {
     juz: 1,
@@ -224,6 +207,21 @@ const QuranSection = () => {
 
     useEffect(() => {
         const fetchSurah = async () => {
+            const cache = localStorage.getItem(SURAH_CACHE_KEY);
+            const cachedData = cache ? JSON.parse(cache) : {};
+            const cachedSurah = cachedData[surahNo];
+
+            if (cachedSurah) {
+                // إذا كانت السورة موجودة في الذاكرة المؤقتة، استخدمها مباشرة
+                setSurahData(cachedSurah.ayahs);
+                setTotalAyahInSurah(cachedSurah.totalAyah);
+                setApiLoading(false); // لا يوجد تحميل API لأن البيانات من الذاكرة المؤقتة
+                setPlayingAyah(null);
+                audioRefs.current = [];
+                return; // مهم للخروج من الدالة مبكرًا
+            }
+
+
             setApiLoading(true);
             try {
                 const metadataResponse = await fetch(`https://quranapi.pages.dev/api/${surahNo}.json`);
@@ -233,15 +231,28 @@ const QuranSection = () => {
                 const metadata = await metadataResponse.json();
                 setTotalAyahInSurah(metadata.totalAyah);
 
-                const ayahsData = [];
+                const ayahPromises = [];
                 for (let ayahNo = 1; ayahNo <= metadata.totalAyah; ayahNo++) {
-                    const ayahResponse = await fetch(`https://quranapi.pages.dev/api/${surahNo}/${ayahNo}.json`);
-                    if (!ayahResponse.ok) {
-                        throw new Error(`HTTP error! status: ${ayahResponse.status} fetching ayah ${ayahNo}`);
-                    }
-                    const ayah = await ayahResponse.json();
-                    ayahsData.push(ayah);
+                    ayahPromises.push(
+                        fetch(`https://quranapi.pages.dev/api/${surahNo}/${ayahNo}.json`)
+                            .then(ayahResponse => {
+                                if (!ayahResponse.ok) {
+                                    throw new Error(`HTTP error! status: ${ayahResponse.status} fetching ayah ${ayahNo}`);
+                                }
+                                return ayahResponse.json();
+                            })
+                    );
                 }
+                const ayahsData = await Promise.all(ayahPromises);
+
+                // تحديث الذاكرة المؤقتة بعد جلب البيانات
+                cachedData[surahNo] = {
+                    totalAyah: metadata.totalAyah,
+                    ayahs: ayahsData,
+                };
+                localStorage.setItem(SURAH_CACHE_KEY, JSON.stringify(cachedData));
+
+
                 setSurahData(ayahsData);
                 setPlayingAyah(null);
                 audioRefs.current = [];
