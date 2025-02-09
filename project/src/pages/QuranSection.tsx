@@ -11,13 +11,7 @@ interface QuranProgress {
     juz: number;
     page: number;
     percentage: number;
-    lastRead: {
-        juz: number;
-        page: number;
-        timestamp: number;
-        surah?: string;
-        ayah?: number;
-    }[];
+    // ازالة اخر قراءة
 }
 
 interface JuzInfo {
@@ -187,7 +181,7 @@ const defaultProgress: QuranProgress = {
     juz: 1,
     page: 1,
     percentage: 0,
-    lastRead: []
+    // ازالة اخر قراءة
 };
 
 const QuranSection = () => {
@@ -231,7 +225,7 @@ const QuranSection = () => {
             localStorage.setItem(LOCALSTORAGE_KEY, JSON.stringify({
                 juz: progress.juz,
                 page: progress.page,
-                lastRead: progress.lastRead
+                // ازالة اخر قراءة
             }));
         }
     }, [progress]);
@@ -319,20 +313,12 @@ const QuranSection = () => {
         const totalPages = 604;
         const percentage = (page / totalPages) * 100;
 
-        const newLastRead = [
-            {
-                juz,
-                page,
-                timestamp: Date.now()
-            },
-            ...(progress.lastRead || []).slice(0, 4)
-        ];
 
         await setProgress({
             juz,
             page,
             percentage,
-            lastRead: newLastRead
+            // ازالة اخر قراءة
         });
     };
 
@@ -365,17 +351,6 @@ const QuranSection = () => {
             : [...favoriteJuz, juzStr];
 
         await setFavoriteJuz(newFavorites);
-    };
-
-    const formatDate = (timestamp: number) => {
-        return new Date(timestamp).toLocaleDateString('ar-SA', {
-            weekday: 'long',
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit'
-        });
     };
 
 
@@ -422,33 +397,13 @@ const QuranSection = () => {
         if (bookmarkedAyah && bookmarkedAyah.ayah === ayahNumber && bookmarkedAyah.surah === surahNo) {
             console.log("إزالة العلامة المرجعية: السورة", surahNo, "الآية", ayahNumber);
             setBookmarkedAyah(null);
-            // عند إزالة العلامة المرجعية، يمكنك تحديث 'آخر قراءة' إذا أردت. هنا سنقوم بترك آخر قراءة كما هي بناءً على طلب المستخدم.
-            // لان المستخدم طلب بشكل ثابت اخر قراءة حتى يتم تغير العلامة
+             // ازالة اخر قراءة
         } else {
             const newBookmark = { surah: surahNo, ayah: ayahNumber };
             console.log("إضافة علامة مرجعية: السورة", surahNo, "الآية", ayahNumber, newBookmark);
             setBookmarkedAyah(newBookmark);
 
-            // تحديث 'آخر قراءة' في الـ progress بمعلومات الآية والسورة عند وضع علامة حفظ
-            const currentSurahName = surahList.find(s => s.number === surahNo)?.name || "غير معروف";
-            const juzInfo = juzData.find(j => j.startSurah <= surahNo && j.endSurah >= surahNo);
-            const page = juzInfo ? juzInfo.startPage + Math.floor((ayahNumber - 1) / 15) : progress.page;
-
-            const newLastRead = [
-                {
-                    juz: juzInfo?.id || progress.juz,
-                    page: page,
-                    timestamp: Date.now(),
-                    surah: currentSurahName,
-                    ayah: ayahNumber,
-                },
-                ...(progress.lastRead || []).slice(0, 4)
-            ];
-
-            await setProgress({
-                ...progress,
-                lastRead: newLastRead,
-            });
+            // ازالة اخر قراءة
         }
     };
 
@@ -542,17 +497,12 @@ const QuranSection = () => {
 
     const currentSurahName = surahList.find(surah => surah.number === surahNo)?.name || "غير معروف";
 
-    const lastReadDisplay = progress.lastRead && progress.lastRead[0]?.surah && progress.lastRead[0]?.ayah ?
-        `${juzData[progress.lastRead[0].juz - 1]?.name}، الآية ${progress.lastRead[0].ayah} سورة ${progress.lastRead[0].surah}` :
-        `${juzData[progress.juz - 1]?.name}، صفحة ${progress.page}`;
-
 
     const bookmarkedAyahData = bookmarkedAyah && bookmarkedAyah.surah === surahNo ? surahData[bookmarkedAyah.ayah - 1] : null;
     const continueReadingLabel = bookmarkedAyahData
         ? `إكمال من علامة الحفظ (${currentSurahName}، آية ${bookmarkedAyah.ayah})`
-        : progress.lastRead && progress.lastRead.length > 0
-            ? `تابع آخر قراءة`
-            : `لا يوجد قراءة سابقة`;
+        :  `لا يوجد علامة حفظ`;
+
 
 
     return (
@@ -574,7 +524,7 @@ const QuranSection = () => {
                             className="flex items-center gap-2 hover:bg-primary/20"
                         >
                             <History className="h-4 w-4" />
-                            تابع القراءة
+                            علامة الحفظ
                         </Button>
                     </div>
                     <div className="space-y-4">
@@ -588,11 +538,7 @@ const QuranSection = () => {
                             value={progress.percentage}
                             className="h-2 bg-secondary/30"
                         />
-                        <div className="text-center text-lg text-white/90">
-                            <p>
-                                آخر قراءة: {lastReadDisplay}
-                            </p>
-                        </div>
+
 
                         {showHistory && (
                             <div className="mt-4 space-y-2">
@@ -607,23 +553,13 @@ const QuranSection = () => {
                                         {continueReadingLabel}
                                     </Button>
                                 )}
-                                {progress.lastRead && progress.lastRead.length > 0 && (!bookmarkedAyah || bookmarkedAyah.surah !== surahNo) && (
-                                    <div className="mt-4 space-y-2">
-                                        <h3 className="font-semibold mb-2 text-white/90">آخر القراءات:</h3>
-                                        {progress.lastRead.map((entry, index) => (
-                                            <div key={index} className="text-sm text-white/70">
-                                                <p>
-                                                    {entry.surah && entry.ayah ?
-                                                        `${juzData[entry.juz - 1]?.name}، الآية ${entry.ayah} سورة ${entry.surah}` :
-                                                        `${juzData[entry.juz - 1]?.name}، صفحة ${entry.page}`
-                                                    }
-                                                    <br />
-                                                    <span className="text-xs">{formatDate(entry.timestamp)}</span>
-                                                </p>
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
+                                {
+                                  !bookmarkedAyah && (
+                                      <div className="mt-4 space-y-2 text-center text-white/70">
+                                        {continueReadingLabel}
+                                      </div>
+                                    )
+                                }
                             </div>
                         )}
                     </div>
