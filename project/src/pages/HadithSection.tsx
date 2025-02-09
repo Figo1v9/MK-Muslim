@@ -71,11 +71,11 @@ const HadithSection = () => {
 
       request.onupgradeneeded = (event: any) => {
         const db = event.target.result;
-        
+
         if (!db.objectStoreNames.contains('categories')) {
           db.createObjectStore('categories', { keyPath: 'id' });
         }
-        
+
         if (!db.objectStoreNames.contains('hadiths')) {
           db.createObjectStore('hadiths', { keyPath: 'id' });
         }
@@ -127,17 +127,17 @@ const HadithSection = () => {
   const fetchCategories = async () => {
     try {
       setLoading(true);
-      
+
       if (isOnline) {
         const response = await fetch(
           "https://hadeethenc.com/api/v1/categories/list/?language=ar"
         );
         if (!response.ok) throw new Error("فشل في تحميل التصنيفات");
-        
+
         const data = await response.json();
         await saveToIndexedDB('categories', data);
         setCategories(data);
-        
+
         if (data.length > 0) {
           setSelectedCategory(data[0].id);
           fetchHadiths(data[0].id);
@@ -167,7 +167,7 @@ const HadithSection = () => {
           `https://hadeethenc.com/api/v1/hadeeths/list/?language=ar&category_id=${categoryId}&page=1&per_page=50`
         );
         if (!response.ok) throw new Error("فشل في تحميل الأحاديث");
-        
+
         const data = await response.json();
 
         if (data && data.data) {
@@ -242,7 +242,37 @@ const HadithSection = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-emerald-950 to-teal-950">
-      <div className="container mx-auto px-4 py-8">
+      {/* حاوية القائمة المنسدلة الثابتة */}
+      <div className="fixed top-0 left-0 right-0 bg-emerald-950/95 backdrop-blur-xl z-10 border-b border-white/10 py-4">
+        <div className="container mx-auto px-4"> {/* حافظ على نفس حاوية المحتوى */}
+          <Select
+            value={selectedCategory?.toString()}
+            onValueChange={handleCategoryChange}
+          >
+            <SelectTrigger className="bg-white/5 text-white border-white/10 h-14 backdrop-blur-xl w-full"> {/* اجعل عرض الزناد يملأ الحاوية */}
+              <SelectValue placeholder="اختر التصنيف" />
+            </SelectTrigger>
+            <SelectContent className="bg-emerald-950/95 border-white/10 backdrop-blur-xl">
+              {categories.map((category) => (
+                <SelectItem
+                  key={category.id}
+                  value={category.id.toString()}
+                  className="text-white hover:bg-white/10 focus:bg-white/10 cursor-pointer py-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <span>{category.title}</span>
+                    <span className="text-xs opacity-70">
+                      ({category.hadeeths_count})
+                    </span>
+                  </div>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      <div className="container mx-auto px-4 py-8 mt-24"> {/* إضافة هامش علوي للمحتوى أسفل القائمة */}
         <div className="text-center mb-8">
           <h1 className="text-4xl font-bold text-white mb-4">الأحاديث النبوية</h1>
           <div className="flex items-center justify-center gap-2">
@@ -268,30 +298,7 @@ const HadithSection = () => {
             </div>
           ) : (
             <div className="space-y-6">
-              <Select
-                value={selectedCategory?.toString()}
-                onValueChange={handleCategoryChange}
-              >
-                <SelectTrigger className="bg-white/5 text-white border-white/10 h-14 backdrop-blur-xl">
-                  <SelectValue placeholder="اختر التصنيف" />
-                </SelectTrigger>
-                <SelectContent className="bg-emerald-950/95 border-white/10 backdrop-blur-xl">
-                  {categories.map((category) => (
-                    <SelectItem
-                      key={category.id}
-                      value={category.id.toString()}
-                      className="text-white hover:bg-white/10 focus:bg-white/10 cursor-pointer py-3"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span>{category.title}</span>
-                        <span className="text-xs opacity-70">
-                          ({category.hadeeths_count})
-                        </span>
-                      </div>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+
 
               <div className="space-y-8">
                 {hadiths.map((hadith) => (
