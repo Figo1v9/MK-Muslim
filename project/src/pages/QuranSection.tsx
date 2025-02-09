@@ -1,6 +1,5 @@
-
-import { useState } from "react";
-import { Star, Book, History, ChevronRight, ChevronLeft, BookOpen } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Star, History, ChevronRight, ChevronLeft, BookOpen, Maximize2, Minimize2 } from "lucide-react";
 import { useFirebaseData } from "../hooks/use-firebase-data";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -59,6 +58,9 @@ const juzData: JuzInfo[] = [
   { id: 30, name: "الجزء الثلاثون", startPage: 582, endPage: 604 }
 ];
 
+const LOCALSTORAGE_KEY = "quranReaderState";
+const IMAGE_QUALITY_SUFFIX = "?quality=60";
+
 const defaultProgress: QuranProgress = {
   juz: 1,
   page: 1,
@@ -69,8 +71,47 @@ const defaultProgress: QuranProgress = {
 const QuranSection = () => {
   const [showHistory, setShowHistory] = useState(false);
   const [showMushaf, setShowMushaf] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [imageLoading, setImageLoading] = useState(true);
+  const [nextPagePreloaded, setNextPagePreloaded] = useState(false);
+  
   const { data: progress, updateData: setProgress, loading: progressLoading } = useFirebaseData<QuranProgress>("quranProgress", defaultProgress);
   const { data: favoriteJuz, updateData: setFavoriteJuz, loading: favoritesLoading } = useFirebaseData<string[]>("favoriteJuz", []);
+
+  // Load state from localStorage on component mount
+  useEffect(() => {
+    const savedState = localStorage.getItem(LOCALSTORAGE_KEY);
+    if (savedState && progress) {
+      const parsedState = JSON.parse(savedState);
+      setProgress({
+        ...progress,
+        ...parsedState
+      });
+    }
+  }, []);
+
+  // Save state to localStorage whenever it changes
+  useEffect(() => {
+    if (progress) {
+      localStorage.setItem(LOCALSTORAGE_KEY, JSON.stringify({
+        juz: progress.juz,
+        page: progress.page,
+        lastRead: progress.lastRead
+      }));
+    }
+  }, [progress]);
+
+  // Preload next page
+  useEffect(() => {
+    if (progress && !nextPagePreloaded && !imageLoading) {
+      const nextPage = progress.page + 1;
+      if (nextPage <= 604) {
+        const img = new Image();
+        img.src = getQuranPageUrl(nextPage) + IMAGE_QUALITY_SUFFIX;
+        img.onload = () => setNextPagePreloaded(true);
+      }
+    }
+  }, [progress, imageLoading, nextPagePreloaded]);
 
   const updateProgress = async (juz: number, page: number) => {
     if (!progress) return;
@@ -93,13 +134,21 @@ const QuranSection = () => {
       percentage,
       lastRead: newLastRead
     });
+
+    setNextPagePreloaded(false);
   };
 
   const startReading = (juz: JuzInfo) => {
     if (!progress) return;
     
-    if (progress.juz === juz.id) {
-      updateProgress(progress.juz, progress.page);
+    const savedState = localStorage.getItem(LOCALSTORAGE_KEY);
+    if (savedState) {
+      const { page: lastPage } = JSON.parse(savedState);
+      if (lastPage >= juz.startPage && lastPage <= juz.endPage) {
+        updateProgress(juz.id, lastPage);
+      } else {
+        updateProgress(juz.id, juz.startPage);
+      }
     } else {
       updateProgress(juz.id, juz.startPage);
     }
@@ -154,13 +203,21 @@ const QuranSection = () => {
     return `https://cdn.qurango.net/Sura2/files/mobile/${page}.jpg`;
   };
 
+  const handleImageLoad = () => {
+    setImageLoading(false);
+  };
+
   if (progressLoading || favoritesLoading) {
     return (
       <div className="space-y-6">
-        <h1 className="text-3xl font-bold text-center mb-8">القرآن الكريم</h1>
-        <Card className="p-6">
-          <Skeleton className="h-[400px] w-full" />
-        </Card>
+        <header className="fixed top-0 left-0 right-0 z-50 bg-gradient-to-b from-background to-background/80 backdrop-blur-lg border-b border-border/40 px-6 py-3">
+          <h1 className="text-3xl font-bold text-center text-white">القرآن الكريم</h1>
+        </header>
+        <div className="pt-20">
+          <Card className="p-6">
+            <Skeleton className="h-[400px] w-full" />
+          </Card>
+        </div>
       </div>
     );
   }
@@ -169,156 +226,183 @@ const QuranSection = () => {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-bold text-center mb-8 text-white">القرآن الكريم</h1>
-      
-      <Card className="p-6 bg-gradient-to-br from-primary/20 to-secondary/10 backdrop-blur-xl border border-primary/20">
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="text-xl font-semibold text-white">متابعة القراءة</h2>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setShowHistory(!showHistory)}
-            className="flex items-center gap-2 hover:bg-primary/20"
-          >
-            <History className="h-4 w-4" />
-            سجل القراءة
-          </Button>
-        </div>
-        <div className="space-y-4">
-          <div className="flex justify-between items-center text-white/90">
-            <span>نسبة الإنجاز</span>
-            <span className="font-medium text-accent">
-              {progress.percentage.toFixed(1)}%
-            </span>
-          </div>
-          <Progress 
-            value={progress.percentage} 
-            className="h-2 bg-secondary/30"
-          />
-          <div className="text-center text-lg text-white/90">
-            <p>
-              آخر قراءة: {juzData[progress.juz - 1]?.name}، صفحة {progress.page}
-            </p>
-          </div>
-
-          {showHistory && progress.lastRead && progress.lastRead.length > 0 && (
-            <div className="mt-4 space-y-2">
-              <h3 className="font-semibold mb-2 text-white/90">آخر القراءات:</h3>
-              {progress.lastRead.map((entry, index) => (
-                <div key={index} className="text-sm text-white/70">
-                  <p>
-                    {juzData[entry.juz - 1]?.name}، صفحة {entry.page}
-                    <br />
-                    <span className="text-xs">{formatDate(entry.timestamp)}</span>
-                  </p>
-                </div>
-              ))}
-            </div>
+      <header className="fixed top-0 left-0 right-0 z-50 bg-gradient-to-b from-background to-background/80 backdrop-blur-lg border-b border-border/40 px-6 py-3">
+        <div className="max-w-7xl mx-auto flex justify-between items-center">
+          <h1 className="text-3xl font-bold text-center text-white">القرآن الكريم</h1>
+          {showMushaf && (
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => setIsFullscreen(!isFullscreen)}
+              className="hover:bg-primary/20"
+            >
+              {isFullscreen ? (
+                <Minimize2 className="h-4 w-4" />
+              ) : (
+                <Maximize2 className="h-4 w-4" />
+              )}
+            </Button>
           )}
         </div>
-      </Card>
+      </header>
 
-      <Card className="p-6 bg-gradient-to-br from-primary/20 to-secondary/10 backdrop-blur-xl border border-primary/20">
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="text-xl font-semibold text-white">المصحف الشريف</h2>
-          <Button
-            variant="outline"
-            onClick={() => setShowMushaf(!showMushaf)}
-            className="hover:bg-primary/20"
-          >
-            {showMushaf ? "عرض الأجزاء" : "عرض المصحف"}
-          </Button>
-        </div>
-
-        {showMushaf ? (
-          <div className="space-y-4">
-            <div className="flex justify-between items-center mb-4">
-              <Button
-                variant="outline"
-                onClick={() => navigatePage('prev')}
-                disabled={progress.page <= 1}
-                className="hover:bg-primary/20"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-              <span className="text-lg font-medium text-white">
-                {juzData[progress.juz - 1]?.name} - صفحة {progress.page}
-              </span>
-              <Button
-                variant="outline"
-                onClick={() => navigatePage('next')}
-                disabled={progress.page >= 604}
-                className="hover:bg-primary/20"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
-            </div>
-            <div className="relative aspect-[3/4] w-full">
-              <img
-                src={getQuranPageUrl(progress.page)}
-                alt={`صفحة ${progress.page} من القرآن الكريم`}
-                className="w-full h-full object-contain rounded-lg"
-                loading="lazy"
-              />
-            </div>
+      <div className="pt-20">
+        <Card className="p-6 bg-gradient-to-br from-primary/20 to-secondary/10 backdrop-blur-xl border border-primary/20">
+          <div className="flex justify-between items-center mb-4">
+            <h2 className="text-xl font-semibold text-white">متابعة القراءة</h2>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowHistory(!showHistory)}
+              className="flex items-center gap-2 hover:bg-primary/20"
+            >
+              <History className="h-4 w-4" />
+              سجل القراءة
+            </Button>
           </div>
-        ) : (
-          <ScrollArea className="h-[400px] pr-4">
+          <div className="space-y-4">
+            <div className="flex justify-between items-center text-white/90">
+              <span>نسبة الإنجاز</span>
+              <span className="font-medium text-accent">
+                {progress.percentage.toFixed(1)}%
+              </span>
+            </div>
+            <Progress 
+              value={progress.percentage} 
+              className="h-2 bg-secondary/30"
+            />
+            <div className="text-center text-lg text-white/90">
+              <p>
+                آخر قراءة: {juzData[progress.juz - 1]?.name}، صفحة {progress.page}
+              </p>
+            </div>
+
+            {showHistory && progress.lastRead && progress.lastRead.length > 0 && (
+              <div className="mt-4 space-y-2">
+                <h3 className="font-semibold mb-2 text-white/90">آخر القراءات:</h3>
+                {progress.lastRead.map((entry, index) => (
+                  <div key={index} className="text-sm text-white/70">
+                    <p>
+                      {juzData[entry.juz - 1]?.name}، صفحة {entry.page}
+                      <br />
+                      <span className="text-xs">{formatDate(entry.timestamp)}</span>
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </Card>
+
+        <Card className="mt-6 p-6 bg-gradient-to-br from-primary/20 to-secondary/10 backdrop-blur-xl border border-primary/20">
+          <div className="flex justify-between items-center mb-4">
+            <h2 className="text-xl font-semibold text-white">المصحف الشريف</h2>
+            <Button
+              variant="outline"
+              onClick={() => setShowMushaf(!showMushaf)}
+              className="hover:bg-primary/20"
+            >
+              {showMushaf ? "عرض الأجزاء" : "عرض المصحف"}
+            </Button>
+          </div>
+
+          {showMushaf ? (
             <div className="space-y-4">
-              {juzData.map((juz) => (
-                <div
-                  key={juz.id}
-                  className={`p-4 rounded-lg backdrop-blur hover:bg-primary/30 transition-colors cursor-pointer
-                    ${progress.juz === juz.id ? 'bg-primary/20' : 'bg-secondary/20'}
-                    ${favoriteJuz.includes(juz.id.toString()) ? 'border-2 border-accent' : 'border border-primary/20'}`}
+              <div className="flex justify-between items-center mb-4">
+                <Button
+                  variant="outline"
+                  onClick={() => navigatePage('prev')}
+                  disabled={progress.page <= 1}
+                  className="hover:bg-primary/20"
                 >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-4 rtl:space-x-reverse">
-                      <div className="w-12 h-12 rounded-full bg-primary/20 flex items-center justify-center text-accent font-bold">
-                        {juz.id}
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+                <span className="text-lg font-medium text-white">
+                  {juzData[progress.juz - 1]?.name} - صفحة {progress.page}
+                </span>
+                <Button
+                  variant="outline"
+                  onClick={() => navigatePage('next')}
+                  disabled={progress.page >= 604}
+                  className="hover:bg-primary/20"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+              </div>
+              <div className="relative aspect-[3/4] w-full">
+                {imageLoading && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-secondary/20 rounded-lg">
+                    <Skeleton className="w-full h-full rounded-lg" />
+                  </div>
+                )}
+                <img
+                  src={getQuranPageUrl(progress.page) + IMAGE_QUALITY_SUFFIX}
+                  alt={`صفحة ${progress.page} من القرآن الكريم`}
+                  className={`w-full h-full object-contain rounded-lg transition-opacity duration-300 ${
+                    imageLoading ? 'opacity-0' : 'opacity-100'
+                  }`}
+                  onLoad={handleImageLoad}
+                />
+              </div>
+            </div>
+          ) : (
+            <ScrollArea className="h-[400px] pr-4">
+              <div className="space-y-4">
+                {juzData.map((juz) => (
+                  <div
+                    key={juz.id}
+                    className={`p-4 rounded-lg backdrop-blur hover:bg-primary/30 transition-colors cursor-pointer
+                      ${progress.juz === juz.id ? 'bg-primary/20' : 'bg-secondary/20'}
+                      ${favoriteJuz.includes(juz.id.toString()) ? 'border-2 border-accent' : 'border border-primary/20'}`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-4 rtl:space-x-reverse">
+                        <div className="w-12 h-12 rounded-full bg-primary/20 flex items-center justify-center text-accent font-bold">
+                          {juz.id}
+                        </div>
+                        <div className="flex-1">
+                          <h3 className="font-bold text-lg text-white">{juz.name}</h3>
+                          <p className="text-sm text-white/70">
+                            الصفحات {juz.startPage} إلى {juz.endPage}
+                          </p>
+                        </div>
                       </div>
-                      <div className="flex-1">
-                        <h3 className="font-bold text-lg text-white">{juz.name}</h3>
-                        <p className="text-sm text-white/70">
-                          الصفحات {juz.startPage} إلى {juz.endPage}
-                        </p>
+                      <div className="flex gap-2">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleFavorite(juz.id);
+                          }}
+                          className="hover:bg-primary/20"
+                        >
+                          <Star
+                            className={`h-5 w-5 ${
+                              favoriteJuz.includes(juz.id.toString())
+                                ? "fill-accent text-accent"
+                                : "text-white/70"
+                            }`}
+                          />
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => startReading(juz)}
+                          className="flex items-center gap-2 hover:bg-primary/40"
+                        >
+                          <BookOpen className="h-4 w-4" />
+                          قراءة
+                        </Button>
                       </div>
-                    </div>
-                    <div className="flex gap-2">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleFavorite(juz.id);
-                        }}
-                        className="hover:bg-primary/20"
-                      >
-                        <Star
-                          className={`h-5 w-5 ${
-                            favoriteJuz.includes(juz.id.toString())
-                              ? "fill-accent text-accent"
-                              : "text-white/70"
-                          }`}
-                        />
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => startReading(juz)}
-                        className="flex items-center gap-2 hover:bg-primary/40"
-                      >
-                        <BookOpen className="h-4 w-4" />
-                        قراءة
-                      </Button>
                     </div>
                   </div>
-                </div>
-              ))}
-            </div>
-          </ScrollArea>
-        )}
-      </Card>
+                ))}
+              </div>
+            </ScrollArea>
+          )}
+        </Card>
+      </div>
     </div>
   );
 };
