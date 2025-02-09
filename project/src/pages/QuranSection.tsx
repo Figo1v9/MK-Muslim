@@ -15,6 +15,8 @@ interface QuranProgress {
         juz: number;
         page: number;
         timestamp: number;
+        surah?: string;
+        ayah?: number;
     }[];
 }
 
@@ -216,7 +218,9 @@ const QuranSection = () => {
             });
         }
 
+        // تحميل حالة العلامة المرجعية من الذاكرة المحلية عند التحميل الأولي
         const savedBookmark = localStorage.getItem(BOOKMARKED_AYAH_KEY);
+        console.log("تحميل العلامة المرجعية من الذاكرة المحلية:", savedBookmark);
         if (savedBookmark) {
             setBookmarkedAyah(JSON.parse(savedBookmark));
         }
@@ -233,9 +237,10 @@ const QuranSection = () => {
     }, [progress]);
 
     useEffect(() => {
+        // حفظ حالة العلامة المرجعية في الذاكرة المحلية في كل مرة تتغير
+        console.log("حفظ العلامة المرجعية في الذاكرة المحلية:", bookmarkedAyah);
         localStorage.setItem(BOOKMARKED_AYAH_KEY, JSON.stringify(bookmarkedAyah));
     }, [bookmarkedAyah]);
-
 
     useEffect(() => {
         const fetchSurah = async () => {
@@ -411,11 +416,47 @@ const QuranSection = () => {
         }
     };
 
-    const toggleBookmark = (ayahNumber: number) => {
+    const toggleBookmark = async (ayahNumber: number) => {
         if (bookmarkedAyah && bookmarkedAyah.ayah === ayahNumber && bookmarkedAyah.surah === surahNo) {
+            console.log("إزالة العلامة المرجعية: السورة", surahNo, "الآية", ayahNumber);
             setBookmarkedAyah(null);
+             // عند إزالة العلامة المرجعية، يمكنك تحديث 'آخر قراءة' إذا أردت. هنا سنقوم بتحديثها لآخر صفحة قرأها المستخدم فقط.
+            if (progress) {
+                 await setProgress({
+                    ...progress,
+                    lastRead: progress.lastRead?.map((item, index) => index === 0 ? {...item, surah: undefined, ayah: undefined} : item)
+                 });
+             }
+
+
         } else {
-            setBookmarkedAyah({ surah: surahNo, ayah: ayahNumber });
+            const newBookmark = { surah: surahNo, ayah: ayahNumber };
+            console.log("إضافة علامة مرجعية: السورة", surahNo, "الآية", ayahNumber, newBookmark);
+            setBookmarkedAyah(newBookmark);
+
+            // تحديث 'آخر قراءة' في الـ progress بمعلومات الآية والسورة عند وضع علامة حفظ
+            const currentSurahName = surahList.find(s => s.number === surahNo)?.name || "غير معروف";
+            if (progress) {
+                const totalPages = 604;
+                const juzInfo = juzData.find(j => j.startSurah <= surahNo && j.endSurah >= juz.endSurah);
+                const page = juzInfo ? juzInfo.startPage + Math.floor((ayahNumber - 1) / 15) : progress.page;
+
+                const newLastRead = [
+                    {
+                        juz: juzInfo?.id || progress.juz,
+                        page: page,
+                        timestamp: Date.now(),
+                        surah: currentSurahName,
+                        ayah: ayahNumber,
+                    },
+                    ...(progress.lastRead || []).slice(0, 4)
+                ];
+
+                await setProgress({
+                    ...progress,
+                    lastRead: newLastRead,
+                });
+            }
         }
     };
 
@@ -508,6 +549,12 @@ const QuranSection = () => {
     if (!progress || !favoriteJuz) return null;
 
     const currentSurahName = surahList.find(surah => surah.number === surahNo)?.name || "غير معروف";
+
+    const lastReadDisplay = progress.lastRead && progress.lastRead[0]?.surah && progress.lastRead[0]?.ayah ?
+        `${juzData[progress.lastRead[0].juz - 1]?.name}، الآية ${progress.lastRead[0].ayah} سورة ${progress.lastRead[0].surah}` :
+        `${juzData[progress.juz - 1]?.name}، صفحة ${progress.page}`;
+
+
     const bookmarkedAyahData = bookmarkedAyah && bookmarkedAyah.surah === surahNo ? surahData[bookmarkedAyah.ayah - 1] : null;
     const continueReadingLabel = bookmarkedAyahData
         ? `إكمال من علامة الحفظ (${currentSurahName}، آية ${bookmarkedAyah.ayah})`
@@ -551,7 +598,7 @@ const QuranSection = () => {
                         />
                         <div className="text-center text-lg text-white/90">
                             <p>
-                                آخر قراءة: {juzData[progress.juz - 1]?.name}، صفحة {progress.page}
+                                آخر قراءة: {lastReadDisplay}
                             </p>
                         </div>
 
@@ -574,7 +621,10 @@ const QuranSection = () => {
                                         {progress.lastRead.map((entry, index) => (
                                             <div key={index} className="text-sm text-white/70">
                                                 <p>
-                                                    {juzData[entry.juz - 1]?.name}، صفحة {entry.page}
+                                                    {entry.surah && entry.ayah ?
+                                                        `${juzData[entry.juz - 1]?.name}، الآية ${entry.ayah} سورة ${entry.surah}` :
+                                                        `${juzData[entry.juz - 1]?.name}، صفحة ${entry.page}`
+                                                    }
                                                     <br />
                                                     <span className="text-xs">{formatDate(entry.timestamp)}</span>
                                                 </p>
@@ -734,7 +784,9 @@ const QuranSection = () => {
                     onClick={scrollToTop}
                     variant="ghost"
                     size="icon"
-                    className="fixed bottom-4 right-4 z-50 shadow-md hover:bg-secondary/30 text-white rounded-full bg-white/10 flex items-center justify-center"
+                    className="fixed top-0 right-4 rtl:left-6 rtl:right-auto z-50 shadow-md hover:bg-secondary/30 text-white rounded-full bg-white/15 flex items-center justify-center transition-all p-2 w-10 h-10"
+
+
                 >
                     <ArrowUpCircle className="h-5 w-5" />
                 </Button>
