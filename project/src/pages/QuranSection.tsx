@@ -197,7 +197,6 @@ const QuranSection = () => {
     const scrollRef = useRef<HTMLDivElement>(null);
     const [isScrollVisible, setIsScrollVisible] = useState(false);
 
-
     const { data: progress, updateData: setProgress, loading: progressLoading } = useFirebaseData<QuranProgress>("quranProgress", defaultProgress);
     const { data: favoriteJuz, updateData: setFavoriteJuz, loading: favoritesLoading } = useFirebaseData<string[]>("favoriteJuz", []);
 
@@ -212,11 +211,18 @@ const QuranSection = () => {
         }
 
         // تحميل حالة العلامة المرجعية من الذاكرة المحلية عند التحميل الأولي
-        const savedBookmark = localStorage.getItem(BOOKMARKED_AYAH_KEY);
-        console.log("تحميل العلامة المرجعية من الذاكرة المحلية:", savedBookmark);
-        if (savedBookmark) {
-            setBookmarkedAyah(JSON.parse(savedBookmark));
-        }
+        const loadBookmark = () => {
+            try {
+                const savedBookmark = localStorage.getItem(BOOKMARKED_AYAH_KEY);
+                console.log("تحميل العلامة المرجعية من الذاكرة المحلية:", savedBookmark);
+                if (savedBookmark) {
+                    setBookmarkedAyah(JSON.parse(savedBookmark));
+                }
+            } catch (error) {
+                console.error("خطأ في تحميل العلامة المرجعية من الذاكرة المحلية:", error);
+            }
+        };
+        loadBookmark();
     }, []);
 
     useEffect(() => {
@@ -230,8 +236,15 @@ const QuranSection = () => {
 
     useEffect(() => {
         // حفظ حالة العلامة المرجعية في الذاكرة المحلية في كل مرة تتغير
-        console.log("حفظ العلامة المرجعية في الذاكرة المحلية:", bookmarkedAyah);
-        localStorage.setItem(BOOKMARKED_AYAH_KEY, JSON.stringify(bookmarkedAyah));
+        const saveBookmark = () => {
+            try {
+                console.log("حفظ العلامة المرجعية في الذاكرة المحلية:", bookmarkedAyah);
+                localStorage.setItem(BOOKMARKED_AYAH_KEY, JSON.stringify(bookmarkedAyah));
+            } catch (error) {
+                console.error("خطأ في حفظ العلامة المرجعية في الذاكرة المحلية:", error);
+            }
+        };
+        saveBookmark();
     }, [bookmarkedAyah]);
 
     useEffect(() => {
@@ -249,7 +262,6 @@ const QuranSection = () => {
                 ayahRefs.current = [];
                 return;
             }
-
 
             setApiLoading(true);
             try {
@@ -280,7 +292,6 @@ const QuranSection = () => {
                 };
                 localStorage.setItem(SURAH_CACHE_KEY, JSON.stringify(cachedData));
 
-
                 setSurahData(ayahsData);
                 setPlayingAyah(null);
                 audioRefs.current = [];
@@ -304,13 +315,11 @@ const QuranSection = () => {
         setPlayingAyah(null);
     }, [surahNo, showMushaf]);
 
-
     const updateProgress = async (juz: number, page: number) => {
         if (!progress) return;
 
         const totalPages = 604;
         const percentage = (page / totalPages) * 100;
-
 
         await setProgress({
             juz,
@@ -338,7 +347,6 @@ const QuranSection = () => {
         }
     };
 
-
     const toggleFavorite = async (juzId: number) => {
         if (!favoriteJuz) return;
 
@@ -350,11 +358,9 @@ const QuranSection = () => {
         await setFavoriteJuz(newFavorites);
     };
 
-
     const handleSurahChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
         setSurahNo(Number(event.target.value));
     };
-
 
     const playAudio = (ayahIndex: number) => {
         const ayahNumber = ayahIndex + 1;
@@ -389,6 +395,7 @@ const QuranSection = () => {
     };
 
     const toggleBookmark = async (ayahNumber: number) => {
+        console.log("toggleBookmark called for ayah:", ayahNumber, "current bookmarkedAyah:", bookmarkedAyah); // تسجيل الدخول هنا
         if (!progress) return;
 
         if (bookmarkedAyah && bookmarkedAyah.ayah === ayahNumber && bookmarkedAyah.surah === surahNo) {
@@ -400,6 +407,7 @@ const QuranSection = () => {
             setBookmarkedAyah(newBookmark);
         }
     };
+
 
     const continueReadingFromBookmark = () => {
         if (bookmarkedAyah && ayahRefs.current.length > 0 && bookmarkedAyah.surah === surahNo) {
@@ -417,9 +425,9 @@ const QuranSection = () => {
         setShowHistory(false);
     };
 
-
     useEffect(() => {
         // الشرط الجديد: تحقق من أن ayahRefs.current تم تعبئته بعدد الآيات المتوفرة
+        console.log("useEffect - bookmarkedAyah change:", bookmarkedAyah, "surahData length:", surahData.length, "ayahRefs length:", ayahRefs.current.length); // تسجيل هنا
         if (bookmarkedAyah && surahData.length > 0 && ayahRefs.current.length === surahData.length && bookmarkedAyah.surah === surahNo) {
             requestAnimationFrame(() => {
                 continueReadingFromBookmark();
@@ -435,11 +443,9 @@ const QuranSection = () => {
         }
     };
 
-
     const handlePageChange = (page: number, juzId: number) => {
         updateProgress(juzId, page);
     };
-
 
     useEffect(() => {
         if (showMushaf && surahData.length > 0) {
@@ -453,7 +459,6 @@ const QuranSection = () => {
             }
         }
     }, [showMushaf, surahData, playingAyah, surahNo]);
-
 
     const scrollToTop = () => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -471,7 +476,6 @@ const QuranSection = () => {
         window.addEventListener('scroll', handleScroll);
         return () => window.removeEventListener('scroll', handleScroll);
     }, []);
-
 
     if (progressLoading || favoritesLoading || apiLoading) {
         return (
@@ -491,13 +495,10 @@ const QuranSection = () => {
     if (!progress || !favoriteJuz) return null;
 
     const currentSurahName = surahList.find(surah => surah.number === surahNo)?.name || "غير معروف";
-
-
     const bookmarkedAyahData = bookmarkedAyah && bookmarkedAyah.surah === surahNo ? surahData[bookmarkedAyah.ayah - 1] : null;
     const continueReadingLabel = bookmarkedAyahData
         ? `إكمال من علامة الحفظ (${currentSurahName}، آية ${bookmarkedAyah.ayah})`
         : `لا يوجد علامة حفظ`;
-
 
 
     return (
@@ -533,7 +534,6 @@ const QuranSection = () => {
                             value={progress.percentage}
                             className="h-2 bg-secondary/30"
                         />
-
 
                         {showHistory && (
                             <div className="mt-4 space-y-2">
@@ -620,7 +620,7 @@ const QuranSection = () => {
                                                     size="icon"
                                                     onClick={() => toggleBookmark(ayahData.ayahNo)}
                                                     className="text-white/70 hover:text-accent absolute bottom-2 left-2 rtl:right-2 hover:bg-primary/20 rounded-full"
-                                                    >
+                                                >
                                                     {bookmarkedAyah && bookmarkedAyah.ayah === ayahData.ayahNo && bookmarkedAyah.surah === surahNo ? (
                                                         <BookmarkMinus className="h-4 w-4 fill-accent text-accent" />
                                                     ) : (
@@ -708,7 +708,6 @@ const QuranSection = () => {
                     variant="ghost"
                     size="icon"
                     className="fixed top-0 right-4 rtl:left-6 rtl:right-auto z-50 shadow-md hover:bg-secondary/30 text-white rounded-full bg-white/15 flex items-center justify-center transition-all p-2 w-10 h-10"
-
 
                 >
                     <ArrowUpCircle className="h-5 w-5" />
