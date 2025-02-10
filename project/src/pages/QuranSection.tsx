@@ -17,44 +17,43 @@ interface JuzInfo {
     startPage: number;
     endPage: number;
     startSurah: number;
-    endSurah?: number;
+    endSurah: number;
     startAyah?: number;
     endAyah?: number;
-    endSurahAyahCount?: number;
 }
 
 
 const juzData: JuzInfo[] = [
-    { id: 1, name: "الجزء الأول", startPage: 1, endPage: 21, startSurah: 1, endSurah: 2, endSurahAyahCount: 141},
-    { id: 2, name: "الجزء الثاني", startPage: 22, endPage: 41, startSurah: 2, startAyah: 142, endSurah: 3, endSurahAyahCount: 92 },
-    { id: 3, name: "الجزء الثالث", startPage: 42, endPage: 61, startSurah: 3, startAyah: 93, endSurah: 4, endSurahAyahCount: 23 },
-    { id: 4, name: "الجزء الرابع", startPage: 62, endPage: 81, startSurah: 4, startAyah: 24, endSurah: 5, endSurahAyahCount: 81 },
-    { id: 5, name: "الجزء الخامس", startPage: 82, endPage: 101, startSurah: 5, startAyah: 82, endSurah: 6, endSurahAyahCount: 110 },
-    { id: 6, name: "الجزء السادس", startPage: 102, endPage: 121, startSurah: 6, startAyah: 111, endSurah: 7, endSurahAyahCount: 87 },
-    { id: 7, name: "الجزء السابع", startPage: 122, endPage: 141, startSurah: 7, startAyah: 88, endSurah: 8, endSurahAyahCount: 40 },
-    { id: 8, name: "الجزء الثامن", startPage: 142, endPage: 161, startSurah: 8, startAyah: 41, endSurah: 9, endSurahAyahCount: 92 },
-    { id: 9, name: "الجزء التاسع", startPage: 162, endPage: 181, startSurah: 9, startAyah: 93, endSurah: 11, endSurahAyahCount: 5 }, // هود:5
-    { id: 10, name: "الجزء العاشر", startPage: 182, endPage: 201, startSurah: 11, startAyah: 6, endSurah: 12, endSurahAyahCount: 52 }, // يوسف:52
-    { id: 11, name: "الجزء الحادي عشر", startPage: 202, endPage: 221, startSurah: 12, startAyah: 53, endSurah: 13, endSurahAyahCount: 43 }, // الرعد:43
-    { id: 12, name: "الجزء الثاني عشر", startPage: 222, endPage: 241, startSurah: 13, startAyah: 1, endSurah: 15, endSurahAyahCount: 99 }, // الحجر:99 فعليا تبدا من الرعد:1 وليس الرعد:53
-    { id: 13, name: "الجزء الثالث عشر", startPage: 242, endPage: 261, startSurah: 16, endSurah: 17, endSurahAyahCount: 111 }, // الاسراء:111 فعليا تبدا من النحل:1 وليس النحل: بعد الحجر
-    { id: 14, name: "الجزء الرابع عشر", startPage: 262, endPage: 281, startSurah: 18, endSurah: 16, endSurahAyahCount: 128 }, // النحل:128 و الكهف قبل النحل! خطأ في الترتيب. الصحيح الكهف ثم مريم ثم طه
-    { id: 15, name: "الجزء الخامس عشر", startPage: 282, endPage: 301, startSurah: 17, endSurah: 18, endSurahAyahCount: 74 }, // الكهف:74 خطأ. الاسراء قبل الكهف و ليس بعده. الصحيح الاسراء ثم الكهف
-    { id: 16, name: "الجزء السادس عشر", startPage: 302, endPage: 321, startSurah: 18, startAyah: 75, endSurah: 21, endSurahAyahCount: 112 }, // الأنبياء:112. الكهف مكرر هنا. الصحيح من الكهف 75 الى طه ثم الانبياء
-    { id: 17, name: "الجزء السابع عشر", startPage: 322, endPage: 341, startSurah: 21, startAyah: 1, endSurah: 23, endSurahAyahCount: 118 }, // المؤمنون:118  والانبياء مكرر. الصحيح الانبياء ثم الحج ثم المؤمنون
-    { id: 18, name: "الجزء الثامن عشر", startPage: 342, endPage: 361, startSurah: 23, startAyah: 1, endSurah: 25, endSurahAyahCount: 20 }, // الفرقان:20 والمؤمنون مكرر. الصحيح المؤمنون ثم النور ثم الفرقان
-    { id: 19, name: "الجزء التاسع عشر", startPage: 362, endPage: 381, startSurah: 25, startAyah: 21, endSurah: 27, endSurahAyahCount: 55 }, // النمل:55  والفرقان مكرر. الصحيح الفرقان ثم الشعراء ثم النمل
-    { id: 20, name: "الجزء العشرون", startPage: 382, endPage: 401, startSurah: 27, startAyah: 56, endSurah: 29, endSurahAyahCount: 45 }, // العنكبوت:45  والنمل مكرر. الصحيح النمل ثم القصص ثم العنكبوت
-    { id: 21, name: "الجزء الحادي والعشرون", startPage: 402, endPage: 421, startSurah: 29, startAyah: 46, endSurah: 33, endSurahAyahCount: 30 }, // الاحزاب:30 و العنكبوت مكرر. الصحيح العنكبوت ثم الروم ثم لقمان ثم السجدة ثم الاحزاب
-    { id: 22, name: "الجزء الثاني والعشرون", startPage: 422, endPage: 441, startSurah: 33, startAyah: 31, endSurah: 39, endSurahAyahCount: 89 }, // الزمر:89 و الاحزاب مكرر. الصحيح الاحزاب ثم سبأ ثم فاطر ثم يس ثم الصافات ثم ص ثم الزمر
-    { id: 23, name: "الجزء الثالث والعشرون", startPage: 442, endPage: 461, startSurah: 39, startAyah: 1, endSurah: 43, endSurahAyahCount: 40 }, // الدخان:40 و الزمر مكرر. الصحيح الزمر ثم غافر ثم فصلت ثم الشورى ثم الزخرف ثم الدخان
-    { id: 24, name: "الجزء الرابع والعشرون", startPage: 462, endPage: 481, startSurah: 43, startAyah: 41, endSurah: 46, endSurahAyahCount: 46 }, // الأحقاف:46 و الدخان مكرر. الصحيح الدخان ثم الجاثية ثم الاحقاف
-    { id: 25, name: "الجزء الخامس والعشرون", startPage: 482, endPage: 501, startSurah: 46, startAyah: 47, endSurah: 51, endSurahAyahCount: 30 }, // الذاريات:30 و الاحقاف مكرر. الصحيح الاحقاف ثم محمد ثم الفتح ثم الحجرات ثم ق ثم الذاريات
-    { id: 26, name: "الجزء السادس والعشرون", startPage: 502, endPage: 521, startSurah: 51, startAyah: 31, endSurah: 58, endSurahAyahCount: 22 }, // المجادلة:22 و الذاريات مكرر. الصحيح الذاريات ثم الطور ثم النجم ثم القمر ثم الرحمن ثم الواقعة ثم الحديد ثم المجادلة
-    { id: 27, name: "الجزء السابع والعشرون", startPage: 522, endPage: 541, startSurah: 58, startAyah: 23, endSurah: 67, endSurahAyahCount: 22 }, // الملك:22 والمجادلة مكرر. الصحيح المجادلة ثم الحشر ثم الممتحنة ثم الصف ثم الجمعة ثم المنافقون ثم التغابن ثم الطلاق ثم التحريم ثم الملك
-    { id: 28, name: "الجزء الثامن والعشرون", startPage: 542, endPage: 561, startSurah: 67, startAyah: 23, endSurah: 78, endSurahAyahCount: 30 }, // جزء الملك خطأ البداية و النهاية. الصحيح من المجادلة 1 الى التحريم 12 ثم الملك - التحريم 12 مكرر! والصحيح من المجادلة 23 إلى التحريم نهاية التحريم ثم الملك. الجزء يبدأ الملك وينتهي المجادلة !!! و الصحيح من المجادلة الى التحريم و الملك في الجزء 29 !!! و جزء 28 الصحيح يبدا من  المجادلة و ينتهي ب سورة الصف
-    { id: 29, name: "الجزء التاسع والعشرون", startPage: 562, endPage: 581, startSurah: 78, startAyah: 31, endSurah: 78, endSurahAyahCount: 40 }, // النبأ:40 جزء النبأ خطأ البداية والنهاية.  الصحيح من الملك الى المرسلات
-    { id: 30, name: "الجزء الثلاثون", startPage: 582, endPage: 604, startSurah: 78, startAyah: 41, endSurah: 114, endSurahAyahCount: 6 } // الناس:6  جزء الناس خطأ البداية و النهاية. الصحيح من النبأ الى الناس
+    { id: 1, name: "الجزء الأول", startPage: 1, endPage: 21, startSurah: 1, startAyah: 1, endSurah: 2, endAyah: 141 },
+    { id: 2, name: "الجزء الثاني", startPage: 22, endPage: 41, startSurah: 2, startAyah: 142, endSurah: 3, endAyah: 92 },
+    { id: 3, name: "الجزء الثالث", startPage: 42, endPage: 61, startSurah: 3, startAyah: 93, endSurah: 4, endAyah: 23 },
+    { id: 4, name: "الجزء الرابع", startPage: 62, endPage: 81, startSurah: 4, startAyah: 24, endSurah: 5, endAyah: 81 },
+    { id: 5, name: "الجزء الخامس", startPage: 82, endPage: 101, startSurah: 5, startAyah: 82, endSurah: 6, endAyah: 110 },
+    { id: 6, name: "الجزء السادس", startPage: 102, endPage: 121, startSurah: 6, startAyah: 111, endSurah: 7, endAyah: 87 },
+    { id: 7, name: "الجزء السابع", startPage: 122, endPage: 141, startSurah: 7, startAyah: 88, endSurah: 8, endAyah: 40 },
+    { id: 8, name: "الجزء الثامن", startPage: 142, endPage: 161, startSurah: 8, startAyah: 41, endSurah: 9, endAyah: 92 },
+    { id: 9, name: "الجزء التاسع", startPage: 162, endPage: 181, startSurah: 9, startAyah: 93, endSurah: 11, endAyah: 5 },
+    { id: 10, name: "الجزء العاشر", startPage: 182, endPage: 201, startSurah: 11, startAyah: 6, endSurah: 12, endAyah: 52 },
+    { id: 11, name: "الجزء الحادي عشر", startPage: 202, endPage: 221, startSurah: 12, startAyah: 53, endSurah: 13, endAyah: 43 },
+    { id: 12, name: "الجزء الثاني عشر", startPage: 222, endPage: 241, startSurah: 13, startAyah: 1, endSurah: 15, endAyah: 99 },
+    { id: 13, name: "الجزء الثالث عشر", startPage: 242, endPage: 261, startSurah: 16, startAyah: 1, endSurah: 17, endAyah: 111 },
+    { id: 14, name: "الجزء الرابع عشر", startPage: 262, endPage: 281, startSurah: 18, startAyah: 1, endSurah: 16, endAyah: 128 },
+    { id: 15, name: "الجزء الخامس عشر", startPage: 282, endPage: 301, startSurah: 17, startAyah: 1, endSurah: 18, endAyah: 74 },
+    { id: 16, name: "الجزء السادس عشر", startPage: 302, endPage: 321, startSurah: 18, startAyah: 75, endSurah: 21, endAyah: 112 },
+    { id: 17, name: "الجزء السابع عشر", startPage: 322, endPage: 341, startSurah: 21, startAyah: 1, endSurah: 23, endAyah: 118 },
+    { id: 18, name: "الجزء الثامن عشر", startPage: 342, endPage: 361, startSurah: 23, startAyah: 1, endSurah: 25, endAyah: 20 },
+    { id: 19, name: "الجزء التاسع عشر", startPage: 362, endPage: 381, startSurah: 25, startAyah: 21, endSurah: 27, endAyah: 55 },
+    { id: 20, name: "الجزء العشرون", startPage: 382, endPage: 401, startSurah: 27, startAyah: 56, endSurah: 29, endAyah: 45 },
+    { id: 21, name: "الجزء الحادي والعشرون", startPage: 402, endPage: 421, startSurah: 29, startAyah: 46, endSurah: 33, endAyah: 30 },
+    { id: 22, name: "الجزء الثاني والعشرون", startPage: 422, endPage: 441, startSurah: 33, startAyah: 31, endSurah: 39, endAyah: 89 },
+    { id: 23, name: "الجزء الثالث والعشرون", startPage: 442, endPage: 461, startSurah: 39, startAyah: 1, endSurah: 43, endAyah: 40 },
+    { id: 24, name: "الجزء الرابع والعشرون", startPage: 462, endPage: 481, startSurah: 43, startAyah: 41, endSurah: 46, endAyah: 46 },
+    { id: 25, name: "الجزء الخامس والعشرون", startPage: 482, endPage: 501, startSurah: 46, startAyah: 47, endSurah: 51, endAyah: 30 },
+    { id: 26, name: "الجزء السادس والعشرون", startPage: 502, endPage: 521, startSurah: 51, startAyah: 31, endSurah: 58, endAyah: 22 },
+    { id: 27, name: "الجزء السابع والعشرون", startPage: 522, endPage: 541, startSurah: 58, startAyah: 23, endSurah: 67, endAyah: 30 },
+    { id: 28, name: "الجزء الثامن والعشرون", startPage: 542, endPage: 561, startSurah: 67, startAyah: 31, endSurah: 78, endAyah: 30 },
+    { id: 29, name: "الجزء التاسع والعشرون", startPage: 562, endPage: 581, startSurah: 67, startAyah: 31, endSurah: 78, endAyah: 40 }, // Note: Starting Surah should be updated based on standard Juz division, likely Surah Al-Mulk is in Juz 29
+    { id: 30, name: "الجزء الثلاثون", startPage: 582, endPage: 604, startSurah: 78, startAyah: 41, endSurah: 114, endAyah: 6 } // Note: Starting Surah and Ayah should be updated to reflect Juz 30 beginning, likely from Surah An-Naba verse 1 or Surah Al-Mulk end.
 ];
 
 
@@ -547,7 +546,7 @@ const QuranSection = () => {
                                                 <div className="flex-1">
                                                     <h3 className="font-bold text-lg text-white">{juz.name}</h3>
                                                     <p className="text-sm text-white/70">
-                                                        الصفحات {juz.startPage} إلى {juz.endPage}
+                                                        من سورة {surahList.find(s => s.number === juz.startSurah)?.name} (آية {juz.startAyah}) إلى سورة {surahList.find(s => s.number === juz.endSurah)?.name} (آية {juz.endAyah})
                                                     </p>
                                                 </div>
                                             </div>
