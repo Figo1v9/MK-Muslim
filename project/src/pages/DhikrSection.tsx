@@ -48,10 +48,31 @@ const defaultDhikrs: DhikrItem[] = [
     reward: "تعظيم الله وإجلاله",
     bgClass: "bg-gradient-to-br from-cyan-800 to-cyan-950",
     progressClass: "from-cyan-400 to-cyan-300"
+  },
+  {
+    id: "astaghfirullah",
+    text: "أستغفر الله",
+    transliteration: "Astaghfirullah",
+    count: 0,
+    target: 100,
+    reward: "مغفرة الذنوب وجلب الرزق",
+    bgClass: "bg-gradient-to-br from-purple-800 to-purple-950",
+    progressClass: "from-purple-400 to-purple-300"
+  },
+  {
+    id: "la-hawla-wala-quwwata",
+    text: "لا حول ولا قوة إلا بالله",
+    transliteration: "La Hawla Wala Quwwata Illa Billah",
+    count: 0,
+    target: 50,
+    reward: "كنز من كنوز الجنة",
+    bgClass: "bg-gradient-to-br from-amber-800 to-amber-950",
+    progressClass: "from-amber-400 to-amber-300"
   }
 ];
 
 const STORAGE_KEY = 'dhikr-counts';
+const LIFETIME_COUNT_KEY = 'lifetime-tasbih-count';
 
 const DhikrSection = () => {
   const [dhikrs, setDhikrs] = useState<DhikrItem[]>(() => {
@@ -59,20 +80,27 @@ const DhikrSection = () => {
     return saved ? JSON.parse(saved) : defaultDhikrs;
   });
   const [vibrationEnabled, setVibrationEnabled] = useState(true);
+  const [lifetimeTotalCount, setLifetimeTotalCount] = useState<number>(() => {
+    const savedCount = localStorage.getItem(LIFETIME_COUNT_KEY);
+    return savedCount ? parseInt(savedCount, 10) : 0;
+  });
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(dhikrs));
   }, [dhikrs]);
 
+  useEffect(() => {
+    localStorage.setItem(LIFETIME_COUNT_KEY, lifetimeTotalCount.toString());
+  }, [lifetimeTotalCount]);
+
   const incrementCount = (id: string) => {
     if (vibrationEnabled && 'vibrate' in navigator) {
       navigator.vibrate(20);
     }
-    
+
     setDhikrs(prev => prev.map(dhikr => {
       if (dhikr.id === id) {
         const newCount = dhikr.count + 1;
-        // Vibrate differently when completing a round
         if (newCount % dhikr.target === 0 && 'vibrate' in navigator) {
           navigator.vibrate([100, 50, 100]);
         }
@@ -80,13 +108,14 @@ const DhikrSection = () => {
       }
       return dhikr;
     }));
+    setLifetimeTotalCount(prevCount => prevCount + 1);
   };
 
   const resetCount = (id: string) => {
     if (vibrationEnabled && 'vibrate' in navigator) {
       navigator.vibrate([50, 25, 50]);
     }
-    setDhikrs(prev => prev.map(dhikr => 
+    setDhikrs(prev => prev.map(dhikr =>
       dhikr.id === id ? { ...dhikr, count: 0 } : dhikr
     ));
   };
@@ -111,6 +140,9 @@ const DhikrSection = () => {
             <div className="flex items-center space-x-2 rtl:space-x-reverse">
               <h1 className="text-xl font-bold text-white">المسبحة</h1>
               <span className="text-emerald-400 text-lg">الإلكترونية</span>
+            </div>
+            <div className="text-white font-semibold">
+              الإجمالي: {lifetimeTotalCount}
             </div>
             <div className="flex items-center gap-2">
               <Button
@@ -139,8 +171,8 @@ const DhikrSection = () => {
         <div className="container mx-auto p-4">
           <div className="grid grid-cols-1 gap-4 sm:gap-6">
             {dhikrs.map((dhikr) => (
-              <Card 
-                key={dhikr.id} 
+              <Card
+                key={dhikr.id}
                 className={`${dhikr.bgClass} p-4 sm:p-6 border-0 shadow-lg transform transition-all duration-300 hover:scale-[1.01] active:scale-[0.99]`}
               >
                 <div className="space-y-4 sm:space-y-6">
@@ -150,9 +182,9 @@ const DhikrSection = () => {
                   </div>
 
                   <div className="flex flex-col items-center justify-center space-y-4">
-                    <div 
-                      className="relative w-24 h-24 sm:w-32 sm:h-32 rounded-full border-4 border-emerald-400/20 
-                               flex items-center justify-center bg-black/20 transform transition-all duration-300 
+                    <div
+                      className="relative w-24 h-24 sm:w-32 sm:h-32 rounded-full border-4 border-emerald-400/20
+                               flex items-center justify-center bg-black/20 transform transition-all duration-300
                                hover:border-emerald-400/30 group cursor-pointer"
                       onClick={() => incrementCount(dhikr.id)}
                     >
@@ -180,8 +212,8 @@ const DhikrSection = () => {
                     <div className="flex gap-3 w-full">
                       <Button
                         size="lg"
-                        className={`flex-1 h-12 sm:h-14 text-base sm:text-lg bg-gradient-to-r from-emerald-500 to-emerald-600 
-                                  hover:from-emerald-600 hover:to-emerald-700 transition-all duration-300 
+                        className={`flex-1 h-12 sm:h-14 text-base sm:text-lg bg-gradient-to-r from-emerald-500 to-emerald-600
+                                  hover:from-emerald-600 hover:to-emerald-700 transition-all duration-300
                                   active:from-emerald-700 active:to-emerald-800`}
                         onClick={() => incrementCount(dhikr.id)}
                       >
@@ -191,7 +223,7 @@ const DhikrSection = () => {
                       <Button
                         size="lg"
                         variant="outline"
-                        className="flex-1 h-12 sm:h-14 text-base sm:text-lg border-emerald-400/30 text-emerald-400 
+                        className="flex-1 h-12 sm:h-14 text-base sm:text-lg border-emerald-400/30 text-emerald-400
                                  hover:bg-emerald-400/10 transition-colors duration-300"
                         onClick={() => resetCount(dhikr.id)}
                       >
