@@ -1,3 +1,4 @@
+import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
@@ -6,9 +7,9 @@ import { Toaster } from '@/components/ui/toaster';
 
 // PWA update notification component
 function UpdateNotification() {
-  const [showUpdatePrompt, setShowUpdatePrompt] = React.useState(false);
+  const [showUpdatePrompt, setShowUpdatePrompt] = useState(false);
 
-  React.useEffect(() => {
+  useEffect(() => {
     let refreshing = false;
 
     // Check for service worker updates
@@ -70,10 +71,10 @@ function UpdateNotification() {
 }
 
 createRoot(document.getElementById("root")!).render(
-  <>
+  <React.StrictMode>
     <App />
     <UpdateNotification />
     <Toaster />
     <Analytics />
-  </>
+  </React.StrictMode>
 );
