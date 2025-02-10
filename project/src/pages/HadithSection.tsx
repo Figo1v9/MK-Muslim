@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react"; // استيراد useRef و useCallback
+import { useState, useEffect, useRef, useCallback } from "react";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -43,10 +43,10 @@ const HadithSection = () => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState(true);
   const [isSyncing, setIsSyncing] = useState(false);
-  const [page, setPage] = useState(1); // حالة للصفحة الحالية
-  const [hasMore, setHasMore] = useState(true); // حالة للتحقق إذا كان هناك المزيد من الصفحات
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(true);
 
-  const loadingMoreRef = useRef(false); // مرجع لتتبع حالة تحميل المزيد من الأحاديث
+  const loadingMoreRef = useRef(false);
 
   // التحقق من حالة الاتصال بالإنترنت
   useEffect(() => {
@@ -144,16 +144,14 @@ const HadithSection = () => {
 
         if (data.length > 0) {
           setSelectedCategory(data[0].id);
-          // تحميل الأحاديث للصفحة الأولى عند اختيار التصنيف لأول مرة
-          fetchHadiths(data[0].id, 1); // تمرير الصفحة رقم 1
+          fetchHadiths(data[0].id, 1);
         }
       } else {
         const localData = await loadFromIndexedDB('categories');
         if (localData.length > 0) {
           setCategories(localData);
           setSelectedCategory(localData[0].id);
-          // تحميل الأحاديث من IndexedDB عند عدم الاتصال
-          fetchHadiths(localData[0].id, 1); // تمرير الصفحة رقم 1
+          fetchHadiths(localData[0].id, 1);
         }
       }
     } catch (error: any) {
@@ -164,12 +162,12 @@ const HadithSection = () => {
     }
   };
 
-  const fetchHadiths = useCallback(async (categoryId: number, pageToFetch: number) => { // إضافة useCallback
-    if (!categoryId || loadingMoreRef.current) return; // منع التحميل المتكرر والسريع
-    loadingMoreRef.current = true; // تعيين حالة التحميل إلى true
+  const fetchHadiths = useCallback(async (categoryId: number, pageToFetch: number) => {
+    if (!categoryId || loadingMoreRef.current) return;
+    loadingMoreRef.current = true;
 
     try {
-      setLoading(true); // بدء التحميل العام
+      setLoading(true);
 
       if (isOnline) {
         const response = await fetch(
@@ -191,39 +189,37 @@ const HadithSection = () => {
           const detailedHadiths = await Promise.all(hadithPromises);
           await saveToIndexedDB('hadiths', detailedHadiths);
 
-          // تحديث حالة الأحاديث بإضافة الأحاديث الجديدة
           setHadiths((prevHadiths) => [...prevHadiths, ...detailedHadiths]);
-          setHasMore(data.meta.current_page < data.meta.last_page); // تحديث hasMore بناءً على بيانات التصفح
-          setPage(data.meta.current_page + 1); // تحديث رقم الصفحة للصفحة التالية
+          setHasMore(data.meta.current_page < data.meta.last_page);
+          setPage(data.meta.current_page + 1);
         } else {
-          setHasMore(false); // لا يوجد المزيد من الأحاديث
+          setHasMore(false);
         }
       } else {
-        // في حالة عدم الاتصال، يمكن تحميل جميع الأحاديث المحلية مرة واحدة (أو تطبيق تصفح محلي إذا لزم الأمر)
         const localHadiths = await loadFromIndexedDB('hadiths');
         const categoryHadiths = localHadiths.filter(
           (hadith: Hadith) => hadith.category_id === categoryId
         );
         setHadiths(categoryHadiths);
-        setHasMore(false); // لا يوجد تصفح في الوضع المحلي في هذا المثال
+        setHasMore(false);
       }
     } catch (error: any) {
       console.error("Error fetching hadiths:", error);
       setError("حدث خطأ أثناء تحميل الأحاديث");
-      setHasMore(false); // منع المزيد من المحاولات في حالة الخطأ
+      setHasMore(false);
     } finally {
-      setLoading(false); // انتهاء التحميل العام
-      loadingMoreRef.current = false; // إعادة تعيين حالة التحميل
+      setLoading(false);
+      loadingMoreRef.current = false;
     }
-  }, [isOnline, saveToIndexedDB]); // تضمين saveToIndexedDB و isOnline في зависимости useCallback
+  }, [isOnline, saveToIndexedDB]);
 
   const handleCategoryChange = (categoryId: string) => {
     const id = parseInt(categoryId);
     setSelectedCategory(id);
-    setHadiths([]); // إعادة تعيين الأحاديث عند تغيير التصنيف
-    setPage(1); // إعادة تعيين الصفحة إلى 1
-    setHasMore(true); // إعادة تعيين hasMore للسماح بالتحميل من جديد
-    fetchHadiths(id, 1); // تحميل الأحاديث للصفحة الأولى للتصنيف الجديد
+    setHadiths([]);
+    setPage(1);
+    setHasMore(true);
+    fetchHadiths(id, 1);
   };
 
   const copyToClipboard = async (text: string, id: string) => {
@@ -249,25 +245,35 @@ const HadithSection = () => {
     if (categories.length === 0 && !loading && !error) {
       fetchCategories();
     }
+    // تسجيل Service Worker لدعم PWA
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker
+        .register('/service-worker.js')
+        .then(registration => {
+          console.log('Service Worker registered with scope:', registration.scope);
+        })
+        .catch(error => {
+          console.error('Service Worker registration failed:', error);
+        });
+    }
   }, [categories.length, loading, error]);
 
-  // معالج التمرير اللانهائي
   useEffect(() => {
     const handleScroll = () => {
-      if (!hasMore || loading || loadingMoreRef.current || !selectedCategory) return; // لا تقم بالتحميل إذا لم يكن هناك المزيد من الصفحات أو كان التحميل جاريًا أو لم يتم تحديد تصنيف
+      if (!hasMore || loading || loadingMoreRef.current || !selectedCategory) return;
 
       const scrollHeight = document.documentElement.scrollHeight;
       const scrollTop = document.documentElement.scrollTop;
       const clientHeight = document.documentElement.clientHeight;
 
-      if (scrollHeight - scrollTop <= clientHeight + 200) { // مسافة 200px من الأسفل لبدء التحميل
-        fetchHadiths(selectedCategory, page); // جلب الصفحة التالية من الأحاديث
+      if (scrollHeight - scrollTop <= clientHeight + 200) {
+        fetchHadiths(selectedCategory, page);
       }
     };
 
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
-  }, [hasMore, fetchHadiths, loading, selectedCategory, page]); // تضمين fetchHadiths و page و selectedCategory و hasMore و loading في зависимости
+  }, [hasMore, fetchHadiths, loading, selectedCategory, page]);
 
   if (error) {
     return (
@@ -414,8 +420,8 @@ const HadithSection = () => {
                   </div>
                 ))}
               </div>
-              {loadingMoreRef.current && !loading && <Skeleton className="h-12 w-full rounded-md" />} {/* مؤشر تحميل إضافي أثناء جلب المزيد من الأحاديث */}
-              {!hasMore && hadiths.length > 0 && ( // عرض رسالة "لا يوجد المزيد" عند الوصول إلى النهاية
+              {loadingMoreRef.current && !loading && <Skeleton className="h-12 w-full rounded-md" />}
+              {!hasMore && hadiths.length > 0 && (
                 <div className="text-center text-white/70 mt-8">
                   لا يوجد المزيد من الأحاديث في هذا القسم
                 </div>
