@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { Copy, Check, BookOpen, BookOpenText, Database, Wifi, WifiOff } from "lucide-react";
+import { Copy, Check, BookOpen, BookOpenText } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -41,10 +41,10 @@ const HadithSection = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [isOnline, setIsOnline] = useState(true);
-  const [isSyncing, setIsSyncing] = useState(false);
+  const [isOnline, setIsOnline] = useState(true); // حالة الاتصال غير مستخدمة في العرض ولكن تحتفظ بها للوظائف المنطقية
+  const [isSyncing, setIsSyncing] = useState(false); // حالة المزامنة غير مستخدمة في هذا الكود ولكن تحتفظ بها إذا كنت تخطط لاستخدامها لاحقًا
 
-  // Check online status
+  // التحقق من حالة الاتصال بالإنترنت (تمت إزالته من العرض ولكن يحتفظ به في المنطق)
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
@@ -59,7 +59,7 @@ const HadithSection = () => {
     };
   }, []);
 
-  // IndexedDB setup
+  // تهيئة IndexedDB
   useEffect(() => {
     const setupIndexedDB = async () => {
       const request = indexedDB.open('HadithDB', 1);
@@ -85,7 +85,7 @@ const HadithSection = () => {
     setupIndexedDB();
   }, []);
 
-  // Save data to IndexedDB
+  // حفظ البيانات في IndexedDB
   const saveToIndexedDB = async (storeName: string, data: any) => {
     return new Promise((resolve, reject) => {
       const request = indexedDB.open('HadithDB', 1);
@@ -107,7 +107,7 @@ const HadithSection = () => {
     });
   };
 
-  // Load data from IndexedDB
+  // تحميل البيانات من IndexedDB
   const loadFromIndexedDB = async (storeName: string): Promise<any[]> => {
     return new Promise((resolve, reject) => {
       const request = indexedDB.open('HadithDB', 1);
@@ -249,17 +249,17 @@ const HadithSection = () => {
             value={selectedCategory?.toString()}
             onValueChange={handleCategoryChange}
           >
-            <SelectTrigger className="bg-white/5 text-white border-white/10 h-14 backdrop-blur-xl w-full"> {/* اجعل عرض الزناد يملأ الحاوية */}
+            <SelectTrigger className="bg-white/5 text-white border-white/10 h-12 rounded-md focus:ring-2 focus:ring-emerald-500 focus:ring-offset-1 dark:focus:ring-offset-0 backdrop-blur-xl w-full"> {/* تصميم مُحسّن لـ SelectTrigger */}
               <SelectValue placeholder="اختر التصنيف" />
             </SelectTrigger>
-            <SelectContent className="bg-emerald-950/95 border-white/10 backdrop-blur-xl">
+            <SelectContent className="bg-emerald-950/95 border-white/10 backdrop-blur-xl rounded-md **data-[state=open]:!bg-teal-900/95 data-[state=open]:!border-teal-600 data-[state=open]:!shadow-lg data-[state=open]:!shadow-teal-500/50**"> {/* تصميم مُحسّن لـ SelectContent وتصميم مختلف عند الفتح */}
               {categories.map((category) => (
                 <SelectItem
                   key={category.id}
                   value={category.id.toString()}
-                  className="text-white hover:bg-white/10 focus:bg-white/10 cursor-pointer py-3"
+                  className="text-white hover:bg-white/10 focus:bg-white/10 cursor-pointer py-2 rounded-md transition-colors duration-200 **data-[state=open]:!bg-teal-900/80 data-[state=open]:hover:!bg-teal-800 data-[state=open]:focus:!bg-teal-800**" // تصميم مُحسّن لـ SelectItem وتصميم مختلف عند الفتح
                 >
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between px-2"> {/* إضافة هامش داخلي لـ SelectItem */}
                     <span>{category.title}</span>
                     <span className="text-xs opacity-70">
                       ({category.hadeeths_count})
@@ -272,34 +272,19 @@ const HadithSection = () => {
         </div>
       </div>
 
-      <div className="container mx-auto px-4 py-8 mt-24"> {/* إضافة هامش علوي للمحتوى أسفل القائمة */}
+      <div className="container mx-auto px-4 py-8 mt-20"> {/* إضافة هامش علوي للمحتوى أسفل القائمة */}
         <div className="text-center mb-8">
           <h1 className="text-4xl font-bold text-white mb-4">الأحاديث النبوية</h1>
-          <div className="flex items-center justify-center gap-2">
-            {isOnline ? (
-              <div className="flex items-center gap-1 text-emerald-400">
-                <Wifi className="h-4 w-4" />
-                <span className="text-sm">متصل</span>
-              </div>
-            ) : (
-              <div className="flex items-center gap-1 text-yellow-400">
-                <WifiOff className="h-4 w-4" />
-                <span className="text-sm">غير متصل</span>
-              </div>
-            )}
-          </div>
         </div>
 
         <div className="max-w-4xl mx-auto">
           {loading ? (
             <div className="space-y-4">
-              <Skeleton className="h-14 w-full" />
-              <Skeleton className="h-[400px] w-full" />
+              <Skeleton className="h-14 w-full rounded-md" />
+              <Skeleton className="h-[400px] w-full rounded-md" />
             </div>
           ) : (
             <div className="space-y-6">
-
-
               <div className="space-y-8">
                 {hadiths.map((hadith) => (
                   <div
