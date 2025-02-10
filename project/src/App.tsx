@@ -8,6 +8,7 @@ import HadithSection from "./pages/HadithSection";
 import DuaSection from "./pages/DuaSection";
 import DhikrSection from "./pages/DhikrSection";
 import TasksSection from "./pages/TasksSection";
+import PrayerSection from "./pages/PrayerSection";
 import NotFound from "./pages/NotFound";
 import BottomNav from "./components/BottomNav";
 
@@ -16,7 +17,7 @@ const queryClient = new QueryClient();
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
-      <div className="min-h-screen relative pb-32"> {/* زيادة المساحة السفلية للتأكد من عدم تداخل المحتوى */}
+      <div className="min-h-screen relative pb-32">
         <div>
           <Toaster />
           <Sonner />
@@ -27,6 +28,7 @@ const App = () => (
               <Route path="/dua" element={<DuaSection />} />
               <Route path="/dhikr" element={<DhikrSection />} />
               <Route path="/tasks" element={<TasksSection />} />
+              <Route path="/prayer" element={<PrayerSection />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
             <div className="fixed bottom-16 left-0 right-0 z-[9998] bg-[#078171]/90 backdrop-blur-sm border-t border-white/10">
