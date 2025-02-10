@@ -44,15 +44,15 @@ function CategoryDialog({
   selectedCategory,
   handleCategoryChange
 }) {
-  const [selectedTitle, setSelectedTitle] = UseState("اختر التصنيف");
-  const [selectedCount, setSelectedCount] = UseState(null);
+  // Local state to track the selected category title
+  const [selectedTitle, setSelectedTitle] = UseState("اختر التصنيف"); // Use aliased useState
 
-  UseEffect(() => {
+  // Update the selected title whenever the selectedCategory changes
+  UseEffect(() => { // Use aliased useEffect
     if (selectedCategory && categories.length > 0) {
       const category = categories.find(cat => cat.id === selectedCategory);
       if (category) {
         setSelectedTitle(category.title);
-        setSelectedCount(category.hadeeths_count);
       }
     }
   }, [selectedCategory, categories]);
@@ -64,14 +64,9 @@ function CategoryDialog({
           variant="outline"
           className="bg-gradient-to-r from-emerald-700 to-teal-600 text-white border-none h-12 rounded-lg shadow-lg shadow-emerald-900/50 w-full font-medium hover:scale-105 transition-all duration-300 flex items-center justify-between px-4"
         >
-          <div className="flex items-center gap-2">
-            <span className="text-base truncate">{selectedTitle}</span>
-            {selectedCount && (
-              <span className="text-sm text-emerald-300 opacity-90">
-                ({selectedCount})
-              </span>
-            )}
-          </div>
+          <span className="text-base truncate">
+            {selectedTitle}
+          </span>
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-sm max-h-[70vh] overflow-y-auto bg-emerald-900/95 backdrop-blur-xl border-none rounded-xl p-4 shadow-2xl">
@@ -97,17 +92,14 @@ function CategoryDialog({
                 onClick={() => {
                   handleCategoryChange(category.id.toString());
                   setSelectedTitle(category.title);
-                  setSelectedCount(category.hadeeths_count);
                   setIsCategoryModalOpen(false);
                 }}
               >
-                <div className="flex items-center justify-between w-full">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm">{category.title}</span>
-                    <span className="text-xs text-emerald-300 opacity-90">
-                      ({category.hadeeths_count})
-                    </span>
-                  </div>
+                <div className="flex items-center justify-between w-full gap-2">
+                  <span className="text-sm text-right">{category.title}</span>
+                  <span className="text-xs bg-emerald-700/50 px-2 py-1 rounded-full min-w-[2rem]">
+                    {category.hadeeths_count}
+                  </span>
                 </div>
               </Button>
             </motion.div>
@@ -134,7 +126,7 @@ const HadithSection = () => {
 
   const loadingMoreRef = useRef(false);
 
-  UseEffect(() => {
+  UseEffect(() => { // Use aliased useEffect
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
 
@@ -148,7 +140,7 @@ const HadithSection = () => {
     };
   }, []);
 
-  UseEffect(() => {
+  UseEffect(() => { // Use aliased useEffect
     const setupIndexedDB = async () => {
       const request = indexedDB.open('HadithDB', 1);
 
@@ -331,13 +323,13 @@ const HadithSection = () => {
     }
   };
 
-  UseEffect(() => {
+  UseEffect(() => { // Use aliased useEffect
     if (categories.length === 0 && !loading && !error) {
       fetchCategories();
     }
   }, [categories.length, loading, error]);
 
-  UseEffect(() => {
+  UseEffect(() => { // Use aliased useEffect
     const handleScroll = () => {
       if (!hasMore || loading || loadingMoreRef.current || !selectedCategory) {
         return;
