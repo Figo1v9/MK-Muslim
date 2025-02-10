@@ -32,9 +32,20 @@
     @apply border-border antialiased;
   }
 
+  html {
+    @apply text-base;
+  }
+
   body {
-    @apply bg-background text-foreground min-h-screen font-arabic;
+    @apply bg-background text-foreground min-h-screen font-arabic overflow-x-hidden;
     background: linear-gradient(to bottom, #051B11, #0A3622);
+  }
+
+  /* Improve touch targets on mobile */
+  @media (max-width: 640px) {
+    button, a, input, select {
+      @apply min-h-[44px] min-w-[44px];
+    }
   }
 }
 
@@ -44,10 +55,67 @@
   }
   
   .nav-item {
-    @apply flex flex-col items-center justify-center px-4 py-2 text-sm text-white/70 hover:text-white transition-colors;
+    @apply flex flex-col items-center justify-center px-2 sm:px-4 py-1 sm:py-2 text-sm text-white/70 hover:text-white transition-colors;
   }
   
   .nav-item.active {
     @apply text-accent;
+  }
+
+  /* Responsive container classes */
+  .responsive-container {
+    @apply w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8;
+  }
+
+  .responsive-grid {
+    @apply grid gap-4 sm:gap-6 md:gap-8;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  }
+
+  /* Mobile-first text sizes */
+  .text-responsive {
+    @apply text-sm sm:text-base md:text-lg;
+  }
+
+  .heading-responsive {
+    @apply text-xl sm:text-2xl md:text-3xl font-bold;
+  }
+
+  /* Improved mobile touch targets */
+  .touch-target {
+    @apply min-h-[44px] min-w-[44px] flex items-center justify-center;
+  }
+}
+
+/* Custom scrollbar for webkit browsers */
+::-webkit-scrollbar {
+  @apply w-2;
+}
+
+::-webkit-scrollbar-track {
+  @apply bg-transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  @apply bg-white/10 rounded-full hover:bg-white/20;
+}
+
+/* Mobile select improvements */
+.mobile-select {
+  @apply appearance-none;
+  background-position: right 0.5rem center;
+  background-repeat: no-repeat;
+  background-size: 1.5em 1.5em;
+  padding-right: 2.5rem;
+}
+
+/* Safe area insets for modern iOS devices */
+@supports (padding: max(0px)) {
+  .safe-bottom {
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
+  
+  .safe-top {
+    padding-top: max(0.5rem, env(safe-area-inset-top));
   }
 }
