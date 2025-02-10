@@ -10,7 +10,7 @@ const duaData = [
     {
         id: "morning",
         label: "أذكار الصباح",
-        color: "bg-[#10a877]",
+        color: "bg-[#03414f]",
         icon: <Sun className="w-4 h-4" />,
         duas: [
             {
@@ -217,7 +217,7 @@ const duaData = [
     {
         id: "evening",
         label: "أذكار المساء",
-        color: "bg-[#091749]",
+        color: "bg-[#0d003f]",
         icon: <Moon className="w-4 h-4" />,
         duas: [
             {
@@ -351,7 +351,7 @@ const duaData = [
             },
             {
                 id: "evening-dua-21",
-                arabic: "اللّهُـمَّ عالِـمَ الغَـيْبِ وَالشّـهادَةِ فاطِـرَ السّماواتِ وَالأرْضِ رَبَّ كـلِّ شَـيءٍ وَمَليـكَه ، أَشْهَـدُ أَنْ لا إِلـهَ إِلاّ أَنْت ، أَعـوذُ بِكَ مِن شَـرِّ نَفْسـي وَمِن شَـرِّ الشَّيْـطانِ وَشِرْكِهِ ، وَأَنْ أَقْتَـرِفَ عَلـى نَفْسـي سوءاً أَوْ أَجُـرَّهُ إِلـى مُسْـلِم.",
+                arabic: "اللّهُـمَّ عالِـمَ الغَـيْبِ وَالشّـهادَةِ فاطِـرَ السّماواتِ وَالأَرْضِ رَبَّ كـلِّ شَـيءٍ وَمَليـكَه ، أَشْهَـدُ أَنْ لا إِلـهَ إِلاّ أَنْت ، أَعـوذُ بِكَ مِن شَـرِّ نَفْسـي وَمِن شَـرِّ الشَّيْـطانِ وَشِرْكِهِ ، وَأَنْ أَقْتَـرِفَ عَلـى نَفْسـي سوءاً أَوْ أَجُـرَّهُ إِلـى مُسْـلِم.",
                 translation: "",
                 repeat: 1,
             },
@@ -418,7 +418,7 @@ const duaData = [
     {
         id: "protection",
         label: "أذكار الحماية",
-        color: "bg-[#2f055a]",
+        color: "bg-[#1f2100]",
         icon: <Shield className="w-4 h-4" />,
         duas: [
             {
@@ -585,7 +585,7 @@ export default function DuaSection() {
                                         return (
                                             <div
                                                 key={dua.id}
-                                                className="bg-[#052e2e] rounded-lg p-4 space-y-4 transition-all hover:shadow-lg"
+                                                className={`${category.color} rounded-lg p-4 space-y-4 transition-all hover:shadow-lg`}
                                             >
                                                 <div className="text-right space-y-2">
                                                     <p
