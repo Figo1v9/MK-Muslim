@@ -4,10 +4,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { Copy, Check, BookOpen, BookOpenText, Search } from "lucide-react";
-import {
-  // SelectItem, // No longer importing SelectItem
-} from "@/components/ui/select";
+import { Copy, Check, BookOpen, BookOpenText, Search, ChevronDown, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/use-toast";
 import {
@@ -41,7 +38,7 @@ interface Hadith {
 
 const HadithSection = () => {
   const [categories, setCategories] = useState<Category[]>([]);
-  const [filteredCategories, setFilteredCategories] = useState<Category[]>([]);
+  const [filteredCategories, setFilteredCategories] = useState<Category[]>([]); // حالة الفئات المفلترة سيتم استخدامها هنا
   const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
   const [hadiths, setHadiths] = useState<Hadith[]>([]);
   const [loading, setLoading] = useState(false);
@@ -51,8 +48,11 @@ const HadithSection = () => {
   const [isSyncing, setIsSyncing] = useState(false);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(""); // حالة البحث عن التصنيف سيتم استخدامها هنا
   const loadingMoreRef = useRef(false);
+  const [dialogOpen, setDialogOpen] = useState(false); // حالة التحكم في مربع الحوار
+  const [isLoadingCategories, setIsLoadingCategories] = useState(false); // حالة تحميل التصنيفات داخل مربع الحوار
+  const [recentCategories, setRecentCategories] = useState<Category[]>([]); // حالة التصنيفات الأخيرة
 
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);
@@ -133,29 +133,33 @@ const HadithSection = () => {
   const fetchCategories = async () => {
     try {
       setLoading(true);
+      setIsLoadingCategories(true); // بدء التحميل داخل مربع الحوار
 
       if (isOnline) {
         const response = await fetch(
           "https://hadeethenc.com/api/v1/categories/list/?language=ar"
         );
-        if (!response.ok) throw new Error("فشل في تحميل التصنيفات");
+        if (!response.ok) {
+          const message = `فشل في تحميل التصنيفات: حالة الاستجابة = ${response.status}`;
+          console.error("Error fetching categories:", message);
+          throw new Error(message);
+        }
 
         const data = await response.json();
         await saveToIndexedDB('categories', data);
         setCategories(data);
-        setFilteredCategories(data);
+        setFilteredCategories(data); // تهيئة الفئات المفلترة بنفس البيانات الأولية
+        setRecentCategories(data.slice(0, 2)); // تعيين أول تصنيفين كأحدث تصنيفين عند التحميل الأولي
 
         if (data.length > 0) {
-          setSelectedCategory(data[0].id);
-          fetchHadiths(data[0].id, 1);
+          // لا يتم تحديد التصنيف تلقائيًا هنا، سيتم تحديده عند اختيار المستخدم من مربع الحوار
         }
       } else {
         const localData = await loadFromIndexedDB('categories');
         if (localData.length > 0) {
           setCategories(localData);
-          setFilteredCategories(localData);
-          setSelectedCategory(localData[0].id);
-          fetchHadiths(localData[0].id, 1);
+          setFilteredCategories(localData); // تهيئة الفئات المفلترة بنفس البيانات المحلية
+          setRecentCategories(localData.slice(0, 2)); // تعيين أول تصنيفين محليين كأحدث تصنيفين
         }
       }
     } catch (error: any) {
@@ -163,6 +167,7 @@ const HadithSection = () => {
       setError("حدث خطأ أثناء تحميل التصنيفات");
     } finally {
       setLoading(false);
+      setIsLoadingCategories(false); // انتهاء التحميل داخل مربع الحوار
     }
   };
 
@@ -177,7 +182,11 @@ const HadithSection = () => {
         const response = await fetch(
           `https://hadeethenc.com/api/v1/hadeeths/list/?language=ar&category_id=${categoryId}&page=${pageToFetch}&per_page=50`
         );
-        if (!response.ok) throw new Error("فشل في تحميل الأحاديث");
+        if (!response.ok) {
+          const message = `فشل في تحميل الأحاديث: حالة الاستجابة = ${response.status}`;
+          console.error("Error fetching hadiths:", message);
+          throw new Error(message);
+        }
 
         const data = await response.json();
 
@@ -186,7 +195,11 @@ const HadithSection = () => {
             const detailResponse = await fetch(
               `https://hadeethenc.com/api/v1/hadeeths/one/?language=ar&id=${hadith.id}`
             );
-            if (!detailResponse.ok) throw new Error("فشل في تحميل تفاصيل الحديث");
+            if (!detailResponse.ok) {
+              const message = `فشل في تحميل تفاصيل الحديث: حالة الاستجابة = ${detailResponse.status}`;
+              console.error("Error fetching hadith details:", message);
+              throw new Error(message);
+            }
             return detailResponse.json();
           });
 
@@ -217,14 +230,40 @@ const HadithSection = () => {
     }
   }, [isOnline, saveToIndexedDB]);
 
-  const handleCategoryChange = (categoryId: string) => {
-    const id = parseInt(categoryId);
-    setSelectedCategory(id);
-    setHadiths([]);
-    setPage(1);
-    setHasMore(true);
-    fetchHadiths(id, 1);
+
+  // دمج وظيفة handleCategoryChange من CategorySelector وتعديلها لتناسب HadithSection
+  const handleCategoryChange = async (categoryId: number) => {
+    setIsLoadingCategories(true); // استخدام حالة التحميل الخاصة بـ HadithSection
+    try {
+      const selectedCat = categories.find(cat => cat.id === categoryId);
+      setSelectedCategory(categoryId); // تحديث التصنيف المحدد في HadithSection
+
+      // حفظ في التصنيفات الأخيرة (تعديل لتحديث حالة HadithSection)
+      const updatedRecent = [selectedCat, ...recentCategories.filter(cat => cat.id !== categoryId)].slice(0, 3);
+      setRecentCategories(updatedRecent);
+
+      setDialogOpen(false); // إغلاق مربع الحوار
+      setHadiths([]); // تفريغ الأحاديث عند تغيير التصنيف
+      setPage(1);
+      setHasMore(true);
+      fetchHadiths(categoryId, 1); // استدعاء fetchHadiths مع التصنيف الجديد
+
+    } catch (error) {
+      console.error('خطأ في تحديد التصنيف:', error);
+    } finally {
+      setIsLoadingCategories(false); // انتهاء التحميل
+    }
   };
+
+
+  useEffect(() => {
+    // تصفية التصنيفات بناءً على البحث (تم نقلها إلى هنا من CategorySelector)
+    const filtered = categories.filter(category =>
+      category.title.includes(searchQuery)
+    );
+    setFilteredCategories(filtered);
+  }, [searchQuery, categories]);
+
 
   const copyToClipboard = async (text: string, id: string) => {
     try {
@@ -278,13 +317,6 @@ const HadithSection = () => {
     return () => window.removeEventListener('scroll', handleScroll);
   }, [hasMore, fetchHadiths, loading, selectedCategory, page]);
 
-  useEffect(() => {
-    const results = categories.filter(category =>
-      category.title.toLowerCase().includes(searchQuery.toLowerCase())
-    );
-    setFilteredCategories(results);
-  }, [searchQuery, categories]);
-
 
   if (error) {
     return (
@@ -300,13 +332,31 @@ const HadithSection = () => {
     <div className="min-h-screen bg-gradient-to-b from-emerald-950 to-teal-950">
       <div className="fixed top-0 left-0 right-0 bg-emerald-950/95 backdrop-blur-xl z-10 border-b border-white/10 py-4">
         <div className="container mx-auto px-4">
-          <Dialog>
+          {/*  مربع حوار اختيار التصنيف المدمج من CategorySelector */}
+          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
             <DialogTrigger asChild>
-              <Button variant="outline" className="bg-white/5 text-white border-white/10 h-12 rounded-md focus:ring-2 focus:ring-emerald-500 focus:ring-offset-1 dark:focus:ring-offset-0 backdrop-blur-xl w-full justify-between">
-                {selectedCategory ? categories.find(cat => cat.id === selectedCategory)?.title : "اختر التصنيف"}
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-chevron-down h-4 w-4 opacity-50"><polyline points="6 9 12 15 18 9"/></svg>
+              <Button
+                variant="outline"
+                className="bg-white/5 text-white border-white/10 h-12 rounded-md focus:ring-2 focus:ring-emerald-500 focus:ring-offset-1 dark:focus:ring-offset-0 backdrop-blur-xl w-full justify-between hover:bg-white/10 transition-all duration-300"
+              >
+                <span className="flex items-center gap-2">
+                  {isLoadingCategories ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    selectedCategory ? (
+                      <>
+                        <Check className="h-4 w-4 text-emerald-500" />
+                        {categories.find(cat => cat.id === selectedCategory)?.title}
+                      </>
+                    ) : (
+                      "اختر التصنيف"
+                    )
+                  )}
+                </span>
+                <ChevronDown className="h-4 w-4 opacity-50" />
               </Button>
             </DialogTrigger>
+
             <DialogContent className="w-[90vw] max-w-[400px] max-h-[85vh] bg-gradient-to-b from-emerald-950 to-emerald-900 border border-white/10 shadow-xl backdrop-blur-xl rounded-lg p-5 overflow-hidden">
               <DialogHeader>
                 <DialogTitle className="text-lg font-semibold text-white">
@@ -314,7 +364,7 @@ const HadithSection = () => {
                 </DialogTitle>
               </DialogHeader>
 
-              {/* مربع البحث مع تحسينات */}
+              {/* مربع البحث المحسّن */}
               <div className="relative mt-3">
                 <Search className="absolute left-3 top-3 h-5 w-5 text-white/70" />
                 <Input
@@ -325,32 +375,62 @@ const HadithSection = () => {
                 />
               </div>
 
-              {/* عرض التصنيفات مع تحسينات التصميم */}
+              {/* التصنيفات الأخيرة */}
+              {recentCategories.length > 0 && (
+                <div className="mt-4">
+                  <h3 className="text-sm font-medium text-white/70 mb-2">التصنيفات الأخيرة</h3>
+                  <div className="flex flex-wrap gap-2">
+                    {recentCategories.map((category) => (
+                      <Button
+                        key={`recent-${category.id}`}
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleCategoryChange(category.id)}
+                        className="bg-white/5 hover:bg-white/15 text-white text-sm"
+                      >
+                        {category.title}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* قائمة التصنيفات المحسّنة */}
               <div className="mt-4 space-y-2 max-h-[300px] overflow-y-auto scrollbar-thin scrollbar-thumb-emerald-600/50">
                 {filteredCategories.length > 0 ? (
                   filteredCategories.map((category) => (
                     <div
                       key={category.id}
-                      onClick={() => {
-                        try {
-                          handleCategoryChange(category.id.toString());
-                          setSearchQuery("");
-                        } catch (error) {
-                          console.error("حدث خطأ أثناء اختيار التصنيف:", error);
-                        }
-                      }}
-                      className="bg-white/5 hover:bg-white/15 focus:bg-white/15 cursor-pointer py-2 px-3 rounded-md flex items-center justify-between transition-all duration-200 transform active:scale-95"
+                      onClick={() => handleCategoryChange(category.id)}
+                      className="group bg-white/5 hover:bg-white/15 focus:bg-white/15 cursor-pointer py-3 px-4 rounded-md flex items-center justify-between transition-all duration-200 transform hover:scale-[1.02] active:scale-95"
                     >
-                      <span className="text-white font-medium">{category.title}</span>
-                      <span className="text-xs text-white/70">({category.hadeeths_count})</span>
+                      <div className="flex items-center gap-3">
+                        {selectedCategory === category.id && (
+                          <Check className="h-4 w-4 text-emerald-500" />
+                        )}
+                        <span className="text-white font-medium group-hover:text-emerald-400 transition-colors">
+                          {category.title}
+                        </span>
+                      </div>
+                      <span className="text-xs text-white/70 bg-white/10 px-2 py-1 rounded-full">
+                        {category.hadeeths_count}
+                      </span>
                     </div>
                   ))
                 ) : (
-                  <p className="text-white/70 text-center py-4">لا توجد نتائج</p>
+                  <div className="text-center py-8">
+                    <Search className="h-12 w-12 text-white/20 mx-auto mb-3" />
+                    <p className="text-white/70">لا توجد نتائج للبحث</p>
+                  </div>
                 )}
               </div>
             </DialogContent>
           </Dialog>
+          {selectedCategory && (  // عرض اسم القسم المختار
+            <div className="mt-4 text-center text-white font-bold text-xl">
+              {categories.find(cat => cat.id === selectedCategory)?.title}
+            </div>
+          )}
         </div>
       </div>
 
