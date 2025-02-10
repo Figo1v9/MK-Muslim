@@ -4,15 +4,20 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { Copy, Check, BookOpen, BookOpenText } from "lucide-react";
+import { Copy, Check, BookOpen, BookOpenText, Search } from "lucide-react";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
+  // SelectItem, // No longer importing SelectItem
 } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/use-toast";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+
 
 interface Category {
   id: number;
@@ -36,6 +41,7 @@ interface Hadith {
 
 const HadithSection = () => {
   const [categories, setCategories] = useState<Category[]>([]);
+  const [filteredCategories, setFilteredCategories] = useState<Category[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
   const [hadiths, setHadiths] = useState<Hadith[]>([]);
   const [loading, setLoading] = useState(false);
@@ -45,13 +51,12 @@ const HadithSection = () => {
   const [isSyncing, setIsSyncing] = useState(false);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
-
+  const [searchQuery, setSearchQuery] = useState("");
   const loadingMoreRef = useRef(false);
 
-  // التحقق من حالة الاتصال بالإنترنت
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);
-    const handleOffline = () => setIsOnline(false);
+    const handleOffline = () => setIsOffline(false);
 
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
@@ -63,7 +68,6 @@ const HadithSection = () => {
     };
   }, []);
 
-  // تهيئة IndexedDB
   useEffect(() => {
     const setupIndexedDB = async () => {
       const request = indexedDB.open('HadithDB', 1);
@@ -89,7 +93,6 @@ const HadithSection = () => {
     setupIndexedDB();
   }, []);
 
-  // حفظ البيانات في IndexedDB
   const saveToIndexedDB = async (storeName: string, data: any) => {
     return new Promise((resolve, reject) => {
       const request = indexedDB.open('HadithDB', 1);
@@ -111,7 +114,6 @@ const HadithSection = () => {
     });
   };
 
-  // تحميل البيانات من IndexedDB
   const loadFromIndexedDB = async (storeName: string): Promise<any[]> => {
     return new Promise((resolve, reject) => {
       const request = indexedDB.open('HadithDB', 1);
@@ -141,6 +143,7 @@ const HadithSection = () => {
         const data = await response.json();
         await saveToIndexedDB('categories', data);
         setCategories(data);
+        setFilteredCategories(data);
 
         if (data.length > 0) {
           setSelectedCategory(data[0].id);
@@ -150,6 +153,7 @@ const HadithSection = () => {
         const localData = await loadFromIndexedDB('categories');
         if (localData.length > 0) {
           setCategories(localData);
+          setFilteredCategories(localData);
           setSelectedCategory(localData[0].id);
           fetchHadiths(localData[0].id, 1);
         }
@@ -245,7 +249,6 @@ const HadithSection = () => {
     if (categories.length === 0 && !loading && !error) {
       fetchCategories();
     }
-    // تسجيل Service Worker لدعم PWA
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker
         .register('/service-worker.js')
@@ -275,6 +278,14 @@ const HadithSection = () => {
     return () => window.removeEventListener('scroll', handleScroll);
   }, [hasMore, fetchHadiths, loading, selectedCategory, page]);
 
+  useEffect(() => {
+    const results = categories.filter(category =>
+      category.title.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+    setFilteredCategories(results);
+  }, [searchQuery, categories]);
+
+
   if (error) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-emerald-950 to-teal-950">
@@ -287,43 +298,69 @@ const HadithSection = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-emerald-950 to-teal-950">
-      {/* حاوية القائمة المنسدلة الثابتة */}
       <div className="fixed top-0 left-0 right-0 bg-emerald-950/95 backdrop-blur-xl z-10 border-b border-white/10 py-4">
-        <div className="container mx-auto px-4"> {/* حافظ على نفس حاوية المحتوى */}
-          <Select
-            value={selectedCategory?.toString()}
-            onValueChange={handleCategoryChange}
-          >
-            <SelectTrigger className="bg-white/5 text-white border-white/10 h-12 rounded-md focus:ring-2 focus:ring-emerald-500 focus:ring-offset-1 dark:focus:ring-offset-0 backdrop-blur-xl w-full"> {/* تصميم مُحسّن لـ SelectTrigger */}
-              <SelectValue placeholder="اختر التصنيف" />
-            </SelectTrigger>
-            <SelectContent className="bg-emerald-950/95 border-white/10 backdrop-blur-xl rounded-md data-[state=open]:!bg-teal-900/95 data-[state=open]:!border-teal-600 data-[state=open]:!shadow-lg data-[state=open]:!shadow-teal-500/50"> {/* تصميم مُحسّن لـ SelectContent وتصميم مختلف عند الفتح */}
-              {categories.map((category) => (
-                <SelectItem
-                  key={category.id}
-                  value={category.id.toString()}
-                  className="text-white hover:bg-white/10 focus:bg-white/10 cursor-pointer py-2 rounded-md transition-colors duration-200 data-[state=open]:!bg-teal-900/80 data-[state=open]:hover:!bg-teal-800 data-[state=open]:focus:!bg-teal-800" // تصميم مُحسّن لـ SelectItem وتصميم مختلف عند الفتح
-                >
-                  <div className="flex items-center justify-between px-2"> {/* إضافة هامش داخلي لـ SelectItem */}
-                    <span>{category.title}</span>
-                    <span className="text-xs opacity-70">
-                      ({category.hadeeths_count})
-                    </span>
-                  </div>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+        <div className="container mx-auto px-4">
+          <Dialog>
+            <DialogTrigger asChild>
+              <Button variant="outline" className="bg-white/5 text-white border-white/10 h-12 rounded-md focus:ring-2 focus:ring-emerald-500 focus:ring-offset-1 dark:focus:ring-offset-0 backdrop-blur-xl w-full justify-between">
+                {selectedCategory ? categories.find(cat => cat.id === selectedCategory)?.title : "اختر التصنيف"}
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-chevron-down h-4 w-4 opacity-50"><polyline points="6 9 12 15 18 9"/></svg>
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="w-[90vw] max-w-[400px] max-h-[85vh] bg-gradient-to-b from-emerald-950 to-emerald-900 border border-white/10 shadow-xl backdrop-blur-xl rounded-lg p-5 overflow-hidden">
+              <DialogHeader>
+                <DialogTitle className="text-lg font-semibold text-white">
+                  اختر تصنيف الحديث
+                </DialogTitle>
+              </DialogHeader>
+
+              {/* مربع البحث مع تحسينات */}
+              <div className="relative mt-3">
+                <Search className="absolute left-3 top-3 h-5 w-5 text-white/70" />
+                <Input
+                  placeholder="بحث عن تصنيف..."
+                  className="bg-white/10 text-white border border-white/15 backdrop-blur-md rounded-md pl-10 py-2 focus:ring-2 focus:ring-emerald-400 transition-all"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+              </div>
+
+              {/* عرض التصنيفات مع تحسينات التصميم */}
+              <div className="mt-4 space-y-2 max-h-[300px] overflow-y-auto scrollbar-thin scrollbar-thumb-emerald-600/50">
+                {filteredCategories.length > 0 ? (
+                  filteredCategories.map((category) => (
+                    <div
+                      key={category.id}
+                      onClick={() => {
+                        try {
+                          handleCategoryChange(category.id.toString());
+                          setSearchQuery("");
+                        } catch (error) {
+                          console.error("حدث خطأ أثناء اختيار التصنيف:", error);
+                        }
+                      }}
+                      className="bg-white/5 hover:bg-white/15 focus:bg-white/15 cursor-pointer py-2 px-3 rounded-md flex items-center justify-between transition-all duration-200 transform active:scale-95"
+                    >
+                      <span className="text-white font-medium">{category.title}</span>
+                      <span className="text-xs text-white/70">({category.hadeeths_count})</span>
+                    </div>
+                  ))
+                ) : (
+                  <p className="text-white/70 text-center py-4">لا توجد نتائج</p>
+                )}
+              </div>
+            </DialogContent>
+          </Dialog>
         </div>
       </div>
 
-      <div className="container mx-auto px-4 py-8 mt-20"> {/* إضافة هامش علوي للمحتوى أسفل القائمة */}
+      <div className="container mx-auto px-4 py-8 mt-20">
         <div className="text-center mb-8">
           <h1 className="text-4xl font-bold text-white mb-4">الأحاديث النبوية</h1>
         </div>
 
         <div className="max-w-4xl mx-auto">
-          {loading && page === 1 && !loadingMoreRef.current ? ( // عرض السكلتون فقط في التحميل الأولي للصفحة الأولى
+          {loading && page === 1 && !loadingMoreRef.current ? (
             <div className="space-y-4">
               <Skeleton className="h-14 w-full rounded-md" />
               <Skeleton className="h-[400px] w-full rounded-md" />
@@ -336,7 +373,6 @@ const HadithSection = () => {
                     key={hadith.id}
                     className="bg-white/5 rounded-xl p-6 backdrop-blur-xl border border-white/10 transition-all hover:border-white/20"
                   >
-                    {/* ... تفاصيل الحديث كما في الكود السابق ... */}
                     <div className="flex justify-between items-start gap-4">
                       <h3 className="text-xl font-bold text-white mb-4">
                         {hadith.title}
