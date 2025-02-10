@@ -56,5 +56,41 @@
       "type": "image/png",
       "purpose": "any maskable"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "القرآن",
+      "url": "/",
+      "icons": [{ "src": "/icons/quran.png", "sizes": "96x96" }]
+    },
+    {
+      "name": "الأذكار",
+      "url": "/dhikr",
+      "icons": [{ "src": "/icons/dhikr.png", "sizes": "96x96" }]
+    },
+    {
+      "name": "الأدعية",
+      "url": "/dua",
+      "icons": [{ "src": "/icons/dua.png", "sizes": "96x96" }]
+    }
+  ],
+  "categories": ["religion", "education", "lifestyle"],
+  "prefer_related_applications": false,
+  "related_applications": [],
+  "screenshots": [
+    {
+      "src": "/screenshots/quran.png",
+      "sizes": "1080x1920",
+      "type": "image/png",
+      "platform": "narrow",
+      "label": "صفحة القرآن الكريم"
+    },
+    {
+      "src": "/screenshots/dhikr.png",
+      "sizes": "1080x1920",
+      "type": "image/png",
+      "platform": "narrow",
+      "label": "صفحة الأذكار"
+    }
   ]
 }
