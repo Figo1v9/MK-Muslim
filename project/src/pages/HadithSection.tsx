@@ -1,18 +1,20 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Copy, Check, BookOpen, BookOpenText } from "lucide-react";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { toast } from "@/components/ui/use-toast";
+import {
+  Dialog,
+  DialogTrigger,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { motion } from "framer-motion";
+import React, { useEffect as UseEffect, useState as UseState } from 'react'; // Correct and use aliases for useState and useEffect to avoid conflict with outer scope
 
 interface Category {
   id: number;
@@ -34,6 +36,89 @@ interface Hadith {
   }[];
 }
 
+// Updated CategoryDialog component
+function CategoryDialog({
+  isCategoryModalOpen,
+  setIsCategoryModalOpen,
+  categories,
+  selectedCategory,
+  handleCategoryChange
+}) {
+  const [selectedTitle, setSelectedTitle] = UseState("اختر التصنيف");
+  const [selectedCount, setSelectedCount] = UseState(null);
+
+  UseEffect(() => {
+    if (selectedCategory && categories.length > 0) {
+      const category = categories.find(cat => cat.id === selectedCategory);
+      if (category) {
+        setSelectedTitle(category.title);
+        setSelectedCount(category.hadeeths_count);
+      }
+    }
+  }, [selectedCategory, categories]);
+
+  return (
+    <Dialog open={isCategoryModalOpen} onOpenChange={setIsCategoryModalOpen}>
+      <DialogTrigger asChild>
+        <Button
+          variant="outline"
+          className="bg-gradient-to-r from-emerald-700 to-teal-600 text-white border-none h-12 rounded-lg shadow-lg shadow-emerald-900/50 w-full font-medium hover:scale-105 transition-all duration-300 flex items-center justify-between px-4"
+        >
+          <div className="flex items-center gap-2">
+            <span className="text-base truncate">{selectedTitle}</span>
+            {selectedCount && (
+              <span className="text-sm text-emerald-300 opacity-90">
+                ({selectedCount})
+              </span>
+            )}
+          </div>
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-sm max-h-[70vh] overflow-y-auto bg-emerald-900/95 backdrop-blur-xl border-none rounded-xl p-4 shadow-2xl">
+        <DialogHeader className="pb-2">
+          <DialogTitle className="text-white text-xl font-bold text-center">
+            اختر التصنيف
+          </DialogTitle>
+        </DialogHeader>
+        <div className="grid gap-2 py-2">
+          {categories.map((category) => (
+            <motion.div
+              key={category.id}
+              whileHover={{ scale: 1.01 }}
+              whileTap={{ scale: 0.99 }}
+            >
+              <Button
+                variant="ghost"
+                className={`w-full text-white rounded-lg py-2 px-3 hover:bg-emerald-700/50 font-medium transition-all duration-300 h-auto ${
+                  selectedCategory === category.id
+                    ? "bg-emerald-600/50 ring-1 ring-emerald-400/50"
+                    : "bg-emerald-800/30"
+                }`}
+                onClick={() => {
+                  handleCategoryChange(category.id.toString());
+                  setSelectedTitle(category.title);
+                  setSelectedCount(category.hadeeths_count);
+                  setIsCategoryModalOpen(false);
+                }}
+              >
+                <div className="flex items-center justify-between w-full">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm">{category.title}</span>
+                    <span className="text-xs text-emerald-300 opacity-90">
+                      ({category.hadeeths_count})
+                    </span>
+                  </div>
+                </div>
+              </Button>
+            </motion.div>
+          ))}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+
 const HadithSection = () => {
   const [categories, setCategories] = useState<Category[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
@@ -41,11 +126,15 @@ const HadithSection = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [isOnline, setIsOnline] = useState(true); // حالة الاتصال غير مستخدمة في العرض ولكن تحتفظ بها للوظائف المنطقية
-  const [isSyncing, setIsSyncing] = useState(false); // حالة المزامنة غير مستخدمة في هذا الكود ولكن تحتفظ بها إذا كنت تخطط لاستخدامها لاحقًا
+  const [isOnline, setIsOnline] = useState(true);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(true);
+  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
 
-  // التحقق من حالة الاتصال بالإنترنت (تمت إزالته من العرض ولكن يحتفظ به في المنطق)
-  useEffect(() => {
+  const loadingMoreRef = useRef(false);
+
+  UseEffect(() => {
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
 
@@ -59,8 +148,7 @@ const HadithSection = () => {
     };
   }, []);
 
-  // تهيئة IndexedDB
-  useEffect(() => {
+  UseEffect(() => {
     const setupIndexedDB = async () => {
       const request = indexedDB.open('HadithDB', 1);
 
@@ -85,7 +173,6 @@ const HadithSection = () => {
     setupIndexedDB();
   }, []);
 
-  // حفظ البيانات في IndexedDB
   const saveToIndexedDB = async (storeName: string, data: any) => {
     return new Promise((resolve, reject) => {
       const request = indexedDB.open('HadithDB', 1);
@@ -107,7 +194,6 @@ const HadithSection = () => {
     });
   };
 
-  // تحميل البيانات من IndexedDB
   const loadFromIndexedDB = async (storeName: string): Promise<any[]> => {
     return new Promise((resolve, reject) => {
       const request = indexedDB.open('HadithDB', 1);
@@ -132,7 +218,9 @@ const HadithSection = () => {
         const response = await fetch(
           "https://hadeethenc.com/api/v1/categories/list/?language=ar"
         );
-        if (!response.ok) throw new Error("فشل في تحميل التصنيفات");
+        if (!response.ok) {
+          throw new Error("فشل في تحميل التصنيفات");
+        }
 
         const data = await response.json();
         await saveToIndexedDB('categories', data);
@@ -140,14 +228,14 @@ const HadithSection = () => {
 
         if (data.length > 0) {
           setSelectedCategory(data[0].id);
-          fetchHadiths(data[0].id);
+          fetchHadiths(data[0].id, 1);
         }
       } else {
         const localData = await loadFromIndexedDB('categories');
         if (localData.length > 0) {
           setCategories(localData);
           setSelectedCategory(localData[0].id);
-          fetchHadiths(localData[0].id);
+          fetchHadiths(localData[0].id, 1);
         }
       }
     } catch (error: any) {
@@ -158,30 +246,44 @@ const HadithSection = () => {
     }
   };
 
-  const fetchHadiths = async (categoryId: number) => {
+  const fetchHadiths = useCallback(async (categoryId: number, pageToFetch: number) => {
+    if (!categoryId || loadingMoreRef.current) {
+      return;
+    }
+    loadingMoreRef.current = true;
+
     try {
       setLoading(true);
 
       if (isOnline) {
         const response = await fetch(
-          `https://hadeethenc.com/api/v1/hadeeths/list/?language=ar&category_id=${categoryId}&page=1&per_page=50`
+          `https://hadeethenc.com/api/v1/hadeeths/list/?language=ar&category_id=${categoryId}&page=${pageToFetch}&per_page=50`
         );
-        if (!response.ok) throw new Error("فشل في تحميل الأحاديث");
+        if (!response.ok) {
+          throw new Error("فشل في تحميل الأحاديث");
+        }
 
         const data = await response.json();
 
-        if (data && data.data) {
+        if (data && data.data && data.data.length > 0) {
           const hadithPromises = data.data.map(async (hadith: any) => {
             const detailResponse = await fetch(
               `https://hadeethenc.com/api/v1/hadeeths/one/?language=ar&id=${hadith.id}`
             );
-            if (!detailResponse.ok) throw new Error("فشل في تحميل تفاصيل الحديث");
+            if (!detailResponse.ok) {
+              throw new Error("فشل في تحميل تفاصيل الحديث");
+            }
             return detailResponse.json();
           });
 
           const detailedHadiths = await Promise.all(hadithPromises);
           await saveToIndexedDB('hadiths', detailedHadiths);
-          setHadiths(detailedHadiths);
+
+          setHadiths((prevHadiths) => [...prevHadiths, ...detailedHadiths]);
+          setHasMore(data.meta.current_page < data.meta.last_page);
+          setPage(data.meta.current_page + 1);
+        } else {
+          setHasMore(false);
         }
       } else {
         const localHadiths = await loadFromIndexedDB('hadiths');
@@ -189,20 +291,25 @@ const HadithSection = () => {
           (hadith: Hadith) => hadith.category_id === categoryId
         );
         setHadiths(categoryHadiths);
+        setHasMore(false);
       }
     } catch (error: any) {
       console.error("Error fetching hadiths:", error);
       setError("حدث خطأ أثناء تحميل الأحاديث");
+      setHasMore(false);
     } finally {
       setLoading(false);
+      loadingMoreRef.current = false;
     }
-  };
+  }, [isOnline, saveToIndexedDB]);
 
   const handleCategoryChange = (categoryId: string) => {
     const id = parseInt(categoryId);
     setSelectedCategory(id);
     setHadiths([]);
-    fetchHadiths(id);
+    setPage(1);
+    setHasMore(true);
+    fetchHadiths(id, 1);
   };
 
   const copyToClipboard = async (text: string, id: string) => {
@@ -224,11 +331,30 @@ const HadithSection = () => {
     }
   };
 
-  useEffect(() => {
+  UseEffect(() => {
     if (categories.length === 0 && !loading && !error) {
       fetchCategories();
     }
   }, [categories.length, loading, error]);
+
+  UseEffect(() => {
+    const handleScroll = () => {
+      if (!hasMore || loading || loadingMoreRef.current || !selectedCategory) {
+        return;
+      }
+
+      const scrollHeight = document.documentElement.scrollHeight;
+      const scrollTop = document.documentElement.scrollTop;
+      const clientHeight = document.documentElement.clientHeight;
+
+      if (scrollHeight - scrollTop <= clientHeight + 200) {
+        fetchHadiths(selectedCategory, page);
+      }
+    };
+
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, [hasMore, fetchHadiths, loading, selectedCategory, page]);
 
   if (error) {
     return (
@@ -242,43 +368,25 @@ const HadithSection = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-emerald-950 to-teal-950">
-      {/* حاوية القائمة المنسدلة الثابتة */}
       <div className="fixed top-0 left-0 right-0 bg-emerald-950/95 backdrop-blur-xl z-10 border-b border-white/10 py-4">
-        <div className="container mx-auto px-4"> {/* حافظ على نفس حاوية المحتوى */}
-          <Select
-            value={selectedCategory?.toString()}
-            onValueChange={handleCategoryChange}
-          >
-            <SelectTrigger className="bg-white/5 text-white border-white/10 h-12 rounded-md focus:ring-2 focus:ring-emerald-500 focus:ring-offset-1 dark:focus:ring-offset-0 backdrop-blur-xl w-full"> {/* تصميم مُحسّن لـ SelectTrigger */}
-              <SelectValue placeholder="اختر التصنيف" />
-            </SelectTrigger>
-            <SelectContent className="bg-emerald-950/95 border-white/10 backdrop-blur-xl rounded-md **data-[state=open]:!bg-teal-900/95 data-[state=open]:!border-teal-600 data-[state=open]:!shadow-lg data-[state=open]:!shadow-teal-500/50**"> {/* تصميم مُحسّن لـ SelectContent وتصميم مختلف عند الفتح */}
-              {categories.map((category) => (
-                <SelectItem
-                  key={category.id}
-                  value={category.id.toString()}
-                  className="text-white hover:bg-white/10 focus:bg-white/10 cursor-pointer py-2 rounded-md transition-colors duration-200 **data-[state=open]:!bg-teal-900/80 data-[state=open]:hover:!bg-teal-800 data-[state=open]:focus:!bg-teal-800**" // تصميم مُحسّن لـ SelectItem وتصميم مختلف عند الفتح
-                >
-                  <div className="flex items-center justify-between px-2"> {/* إضافة هامش داخلي لـ SelectItem */}
-                    <span>{category.title}</span>
-                    <span className="text-xs opacity-70">
-                      ({category.hadeeths_count})
-                    </span>
-                  </div>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+        <div className="container mx-auto px-4">
+          <CategoryDialog
+            isCategoryModalOpen={isCategoryModalOpen}
+            setIsCategoryModalOpen={setIsCategoryModalOpen}
+            categories={categories}
+            selectedCategory={selectedCategory}
+            handleCategoryChange={handleCategoryChange}
+          />
         </div>
       </div>
 
-      <div className="container mx-auto px-4 py-8 mt-20"> {/* إضافة هامش علوي للمحتوى أسفل القائمة */}
+      <div className="container mx-auto px-4 py-8 mt-20">
         <div className="text-center mb-8">
           <h1 className="text-4xl font-bold text-white mb-4">الأحاديث النبوية</h1>
         </div>
 
         <div className="max-w-4xl mx-auto">
-          {loading ? (
+          {loading && page === 1 && !loadingMoreRef.current ? (
             <div className="space-y-4">
               <Skeleton className="h-14 w-full rounded-md" />
               <Skeleton className="h-[400px] w-full rounded-md" />
@@ -374,6 +482,12 @@ const HadithSection = () => {
                   </div>
                 ))}
               </div>
+              {loadingMoreRef.current && !loading && <Skeleton className="h-12 w-full rounded-md" />}
+              {!hasMore && hadiths.length > 0 && (
+                <div className="text-center text-white/70 mt-8">
+                  لا يوجد المزيد من الأحاديث في هذا القسم
+                </div>
+              )}
             </div>
           )}
         </div>
