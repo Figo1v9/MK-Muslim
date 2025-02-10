@@ -16,6 +16,7 @@ interface DhikrItem {
   bgClass: string;
   progressClass: string;
   audio?: string;
+  lifetimeCount: number;
 }
 
 const defaultDhikrs: DhikrItem[] = [
@@ -27,7 +28,8 @@ const defaultDhikrs: DhikrItem[] = [
     target: 33,
     reward: "تنقية القلب وتزكية النفس",
     bgClass: "bg-gradient-to-br from-emerald-800 to-emerald-950",
-    progressClass: "from-emerald-400 to-emerald-300"
+    progressClass: "from-emerald-400 to-emerald-300",
+    lifetimeCount: 0
   },
   {
     id: "alhamdulillah",
@@ -37,7 +39,8 @@ const defaultDhikrs: DhikrItem[] = [
     target: 33,
     reward: "شكر النعم وزيادتها",
     bgClass: "bg-gradient-to-br from-teal-800 to-teal-950",
-    progressClass: "from-teal-400 to-teal-300"
+    progressClass: "from-teal-400 to-teal-300",
+    lifetimeCount: 0
   },
   {
     id: "allahuakbar",
@@ -47,7 +50,8 @@ const defaultDhikrs: DhikrItem[] = [
     target: 34,
     reward: "تعظيم الله وإجلاله",
     bgClass: "bg-gradient-to-br from-cyan-800 to-cyan-950",
-    progressClass: "from-cyan-400 to-cyan-300"
+    progressClass: "from-cyan-400 to-cyan-300",
+    lifetimeCount: 0
   },
   {
     id: "astaghfirullah",
@@ -57,7 +61,8 @@ const defaultDhikrs: DhikrItem[] = [
     target: 100,
     reward: "مغفرة الذنوب وجلب الرزق",
     bgClass: "bg-gradient-to-br from-purple-800 to-purple-950",
-    progressClass: "from-purple-400 to-purple-300"
+    progressClass: "from-purple-400 to-purple-300",
+    lifetimeCount: 0
   },
   {
     id: "la-hawla-wala-quwwata",
@@ -67,31 +72,30 @@ const defaultDhikrs: DhikrItem[] = [
     target: 50,
     reward: "كنز من كنوز الجنة",
     bgClass: "bg-gradient-to-br from-amber-800 to-amber-950",
-    progressClass: "from-amber-400 to-amber-300"
+    progressClass: "from-amber-400 to-amber-300",
+    lifetimeCount: 0
   }
 ];
 
 const STORAGE_KEY = 'dhikr-counts';
-const LIFETIME_COUNT_KEY = 'lifetime-tasbih-count';
 
 const DhikrSection = () => {
   const [dhikrs, setDhikrs] = useState<DhikrItem[]>(() => {
     const saved = localStorage.getItem(STORAGE_KEY);
-    return saved ? JSON.parse(saved) : defaultDhikrs;
+    if (saved) {
+      const parsedSaved = JSON.parse(saved) as DhikrItem[];
+      return parsedSaved.map((savedDhikr) => {
+        const defaultDhikr = defaultDhikrs.find(d => d.id === savedDhikr.id);
+        return defaultDhikr ? { ...defaultDhikr, count: savedDhikr.count, lifetimeCount: savedDhikr.lifetimeCount || 0 } : savedDhikr;
+      });
+    }
+    return defaultDhikrs.map(dhikr => ({ ...dhikr, lifetimeCount: 0 }));
   });
   const [vibrationEnabled, setVibrationEnabled] = useState(true);
-  const [lifetimeTotalCount, setLifetimeTotalCount] = useState<number>(() => {
-    const savedCount = localStorage.getItem(LIFETIME_COUNT_KEY);
-    return savedCount ? parseInt(savedCount, 10) : 0;
-  });
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(dhikrs));
   }, [dhikrs]);
-
-  useEffect(() => {
-    localStorage.setItem(LIFETIME_COUNT_KEY, lifetimeTotalCount.toString());
-  }, [lifetimeTotalCount]);
 
   const incrementCount = (id: string) => {
     if (vibrationEnabled && 'vibrate' in navigator) {
@@ -104,11 +108,10 @@ const DhikrSection = () => {
         if (newCount % dhikr.target === 0 && 'vibrate' in navigator) {
           navigator.vibrate([100, 50, 100]);
         }
-        return { ...dhikr, count: newCount };
+        return { ...dhikr, count: newCount, lifetimeCount: dhikr.lifetimeCount + 1 };
       }
       return dhikr;
     }));
-    setLifetimeTotalCount(prevCount => prevCount + 1);
   };
 
   const resetCount = (id: string) => {
@@ -140,9 +143,6 @@ const DhikrSection = () => {
             <div className="flex items-center space-x-2 rtl:space-x-reverse">
               <h1 className="text-xl font-bold text-white">المسبحة</h1>
               <span className="text-emerald-400 text-lg">الإلكترونية</span>
-            </div>
-            <div className="text-white font-semibold">
-              الإجمالي: {lifetimeTotalCount}
             </div>
             <div className="flex items-center gap-2">
               <Button
@@ -209,6 +209,11 @@ const DhikrSection = () => {
                       {dhikr.reward}
                     </p>
 
+                    <p className="text-sm text-white/70 text-center">
+                      الإجمالي: {dhikr.lifetimeCount}
+                    </p>
+
+
                     <div className="flex gap-3 w-full">
                       <Button
                         size="lg"
@@ -238,34 +243,6 @@ const DhikrSection = () => {
           </div>
         </div>
       </ScrollArea>
-
-      {/* Bottom Navigation */}
-      <div className="fixed bottom-0 left-0 right-0 bg-gray-900/95 backdrop-blur-sm border-t border-gray-800">
-        <div className="container mx-auto px-2">
-          <div className="flex justify-around py-3">
-            <Link to="/" className="flex flex-col items-center text-emerald-400/70 hover:text-emerald-400 transition-colors">
-              <BookOpen className="h-5 w-5 sm:h-6 sm:w-6" />
-              <span className="text-[10px] sm:text-xs mt-1">القرآن الكريم</span>
-            </Link>
-            <Link to="/hadith" className="flex flex-col items-center text-emerald-400/70 hover:text-emerald-400 transition-colors">
-              <Book className="h-5 w-5 sm:h-6 sm:w-6" />
-              <span className="text-[10px] sm:text-xs mt-1">الأحاديث</span>
-            </Link>
-            <Link to="/dua" className="flex flex-col items-center text-emerald-400/70 hover:text-emerald-400 transition-colors">
-              <Heart className="h-5 w-5 sm:h-6 sm:w-6" />
-              <span className="text-[10px] sm:text-xs mt-1">الأدعية</span>
-            </Link>
-            <Link to="/dhikr" className="flex flex-col items-center text-emerald-400 font-medium">
-              <Grid3X3 className="h-5 w-5 sm:h-6 sm:w-6" />
-              <span className="text-[10px] sm:text-xs mt-1">التسبيح</span>
-            </Link>
-            <Link to="/tasks" className="flex flex-col items-center text-emerald-400/70 hover:text-emerald-400 transition-colors">
-              <BookMarked className="h-5 w-5 sm:h-6 sm:w-6" />
-              <span className="text-[10px] sm:text-xs mt-1">المهام</span>
-            </Link>
-          </div>
-        </div>
-      </div>
     </div>
   );
 };
