@@ -10,7 +10,7 @@ const duaData = [
     {
         id: "morning",
         label: "أذكار الصباح",
-        color: "bg-[#03414f]",
+        color: "from-[#03414f] to-[#025b6f]",
         icon: <Sun className="w-4 h-4" />,
         duas: [
             {
@@ -217,7 +217,7 @@ const duaData = [
     {
         id: "evening",
         label: "أذكار المساء",
-        color: "bg-[#0d003f]",
+        color: "from-[#0d003f] to-[#1a0066]",
         icon: <Moon className="w-4 h-4" />,
         duas: [
             {
@@ -418,7 +418,7 @@ const duaData = [
     {
         id: "protection",
         label: "أذكار الحماية",
-        color: "bg-[#1f2100]",
+        color: "from-[#1f2100] to-[#2d3000]",
         icon: <Shield className="w-4 h-4" />,
         duas: [
             {
@@ -544,20 +544,22 @@ export default function DuaSection() {
     };
 
     return (
-        <div className="flex flex-col min-h-screen bg-[#223131]">
-            <header className="fixed top-0 left-0 right-0 z-50 bg-[#223131] shadow-lg">
-                <h1 className="text-2xl font-bold text-center py-4 text-white"></h1>
+        <div className="flex flex-col min-h-screen bg-gradient-to-br from-[#1a2626] to-[#223131]">
+            <header className="fixed top-0 left-0 right-0 z-50 bg-gradient-to-b from-[#223131] to-[#1a2626] shadow-lg backdrop-blur-sm">
+                <h1 className="text-3xl font-bold text-center py-6 text-white tracking-wider">
+                    الأدعية المأثورة
+                </h1>
                 <div className="px-4 pb-4">
                     <Tabs value={activeCategory} onValueChange={setActiveCategory} className="w-full">
-                        <TabsList className="flex w-full p-1 bg-[#052e2e] rounded-lg gap-1">
+                        <TabsList className="flex w-full p-1.5 bg-black/20 backdrop-blur-md rounded-xl gap-1.5">
                             {duaData.map((category) => (
                                 <TabsTrigger
                                     key={category.id}
                                     value={category.id}
-                                    className={`flex-1 flex items-center justify-center gap-2 px-2 py-2 text-sm font-medium rounded-md transition-all ${
+                                    className={`flex-1 flex items-center justify-center gap-2 px-3 py-2.5 text-sm font-medium rounded-lg transition-all duration-300 ${
                                         activeCategory === category.id
-                                        ? `${category.color} text-white shadow-lg`
-                                        : 'text-white hover:bg-white/10'
+                                        ? `bg-gradient-to-r ${category.color} text-white shadow-lg scale-105`
+                                        : 'text-white/80 hover:text-white hover:bg-white/10'
                                     }`}
                                 >
                                     {category.icon}
@@ -569,7 +571,7 @@ export default function DuaSection() {
                 </div>
             </header>
 
-            <main className="flex-1 mt-32 mb-4 px-4 relative">
+            <main className="flex-1 mt-36 mb-4 px-4 relative">
                 <Tabs value={activeCategory} className="w-full h-full">
                     {duaData.map((category) => (
                         <TabsContent
@@ -578,18 +580,22 @@ export default function DuaSection() {
                             className="h-full focus-visible:outline-none"
                         >
                             <ScrollArea className="h-[calc(100vh-180px)]">
-                                <div className="space-y-4 pb-16">
+                                <div className="space-y-6 pb-16">
                                     {category.duas.map((dua) => {
                                         const currentProgress = getProgress(dua.id);
                                         const isCopied = copiedId === dua.id;
+                                        const progressPercentage = (currentProgress / dua.repeat) * 100;
+                                        
                                         return (
                                             <div
                                                 key={dua.id}
-                                                className={`${category.color} rounded-lg p-4 space-y-4 transition-all hover:shadow-lg`}
+                                                className={`relative overflow-hidden rounded-xl bg-gradient-to-br ${category.color} p-5 space-y-4 transition-all duration-300 hover:shadow-xl hover:scale-[1.02] group`}
                                             >
-                                                <div className="text-right space-y-2">
+                                                <div className="absolute inset-0 bg-white/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                                                
+                                                <div className="text-right space-y-3 relative">
                                                     <p
-                                                        className="text-xl text-white leading-relaxed break-words"
+                                                        className="text-2xl text-white leading-relaxed break-words"
                                                         style={{ fontFamily: 'traditional-arabic, serif' }}
                                                     >
                                                         {dua.arabic.split('\n').map((line, i) => (
@@ -599,52 +605,57 @@ export default function DuaSection() {
                                                             </span>
                                                         ))}
                                                     </p>
+
+                                                    {dua.translation && (
+                                                        <p className="text-gray-200 text-lg">
+                                                            {dua.translation}
+                                                        </p>
+                                                    )}
+
+                                                    {dua.benefit && (
+                                                        <p className="text-gray-300 text-sm">
+                                                            {dua.benefit}
+                                                        </p>
+                                                    )}
                                                 </div>
 
-                                                <div className="text-right">
-                                                    <p className="text-gray-300">
-                                                        {dua.translation}
-                                                    </p>
-                                                </div>
-
-                                                <div className="text-right">
-                                                    <p className="text-gray-400 text-sm">
-                                                        {dua.benefit}
-                                                    </p>
-                                                </div>
-
-                                                <div className="flex items-center justify-between pt-2">
+                                                <div className="flex items-center justify-between pt-3 relative">
                                                     <div className="flex gap-2">
                                                         <button
                                                             onClick={() => copyToClipboard(dua.arabic, dua.id)}
-                                                            className={`p-2 rounded-full transition-colors ${
+                                                            className={`p-2.5 rounded-lg transition-all duration-300 ${
                                                                 isCopied
-                                                                    ? 'bg-green-500/20 text-green-400'
-                                                                    : 'hover:bg-white/10 text-white'
+                                                                    ? 'bg-green-500/30 text-green-300'
+                                                                    : 'hover:bg-white/20 text-white'
                                                             }`}
-                                                            title={isCopied ? "تم النسخ!" : "نسخ"}
                                                         >
                                                             <Copy className="w-5 h-5" />
                                                         </button>
                                                         <button
                                                             onClick={() => resetProgress(dua.id)}
-                                                            className="p-2 rounded-full hover:bg-white/10 transition-colors text-white"
-                                                            title="إعادة تعيين"
+                                                            className="p-2.5 rounded-lg hover:bg-white/20 transition-all duration-300 text-white"
                                                         >
                                                             <RotateCcw className="w-5 h-5" />
                                                         </button>
                                                     </div>
+
                                                     <div className="flex items-center gap-4">
-                                                        <span className="text-white">
+                                                        <div className="relative w-16 h-1 bg-white/20 rounded-full overflow-hidden">
+                                                            <div
+                                                                className="absolute top-0 left-0 h-full bg-white transition-all duration-300"
+                                                                style={{ width: `${progressPercentage}%` }}
+                                                            />
+                                                        </div>
+                                                        <span className="text-white min-w-[60px] text-center">
                                                             {currentProgress} / {dua.repeat}
                                                         </span>
                                                         <button
                                                             onClick={() => incrementProgress(dua.id, dua.repeat)}
-                                                            className={`px-4 py-2 rounded-lg transition-all ${
+                                                            className={`px-6 py-2.5 rounded-lg transition-all duration-300 ${
                                                                 currentProgress >= dua.repeat
-                                                                    ? 'bg-gray-600 cursor-not-allowed'
-                                                                    : `${category.color} hover:opacity-90`
-                                                            } text-white`}
+                                                                    ? 'bg-white/10 cursor-not-allowed'
+                                                                    : 'bg-white/20 hover:bg-white/30'
+                                                            } text-white font-medium`}
                                                             disabled={currentProgress >= dua.repeat}
                                                         >
                                                             قراءة
