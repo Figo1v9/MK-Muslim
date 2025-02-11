@@ -2,9 +2,8 @@ import { useState, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { RotateCcw, Plus, BookOpen, Book, Heart, Grid3X3, BookMarked, Volume2 } from "lucide-react";
+import { RotateCcw, Plus, Volume2 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Link } from "react-router-dom";
 
 interface DhikrItem {
   id: string;
@@ -132,26 +131,26 @@ const DhikrSection = () => {
     <div className="flex flex-col h-screen">
       {/* Sticky Compact Header */}
       <div className="sticky top-0 left-0 right-0 z-50 backdrop-blur-sm border-b border-gray-800 bg-gray-900/70">
-        <div className="container mx-auto px-4 py-2 max-w-screen-xl"> {/* Added max-w-screen-xl */}
+        <div className="container mx-auto px-4 py-2 max-w-screen-xl">
           <div className="flex justify-between items-center">
             <div className="flex items-center space-x-2 rtl:space-x-reverse">
-              <h1 className="text-lg font-bold text-white">المسبحة</h1> {/* Reduced text size */}
-              <span className="text-emerald-400 text-base">الإلكترونية</span> {/* Reduced text size */}
+              <h1 className="text-lg font-bold text-white">المسبحة</h1>
+              <span className="text-emerald-400 text-base">الإلكترونية</span>
             </div>
             <div className="flex items-center gap-2">
               <Button
                 variant="ghost"
-                size="icon" // Reduced button size to icon
+                size="icon"
                 onClick={() => setVibrationEnabled(!vibrationEnabled)}
-                className={`${vibrationEnabled ? 'text-emerald-400' : 'text-gray-500'} hover:bg-gray-800/50`} // Added hover effect
+                className={`${vibrationEnabled ? 'text-emerald-400' : 'text-gray-500'} hover:bg-gray-800/50`}
               >
                 <Volume2 className="h-4 w-4" />
               </Button>
               <Button
                 variant="ghost"
-                size="icon" // Reduced button size to icon
+                size="icon"
                 onClick={resetAllCounts}
-                className="hover:bg-gray-800/50" // Added hover effect
+                className="hover:bg-gray-800/50"
               >
                 <RotateCcw className="h-4 w-4" />
               </Button>
@@ -161,29 +160,29 @@ const DhikrSection = () => {
       </div>
 
       {/* Main Content */}
-      <ScrollArea className="flex-1 mt-0 pb-10"> {/* Adjusted mt-14 to mt-0 because header is sticky now, and added pb-10 */}
-        <div className="container mx-auto p-4 max-w-screen-xl pb-5"> {/* Added max-w-screen-xl and pb-20 to container */}
+      <ScrollArea className="flex-1 mt-0 pb-10">
+        <div className="container mx-auto p-4 max-w-screen-xl pb-5">
           <div className="grid grid-cols-1 gap-4 sm:gap-6">
             {dhikrs.map((dhikr) => (
               <Card
                 key={dhikr.id}
-                className={`p-3 sm:p-4 border-0 shadow-lg transform transition-all duration-300 hover:scale-[1.01] active:scale-[0.99]`} // Reduced padding in cards
+                className="p-3 sm:p-4 border-0 shadow-lg transform transition-all duration-300 hover:scale-[1.01] active:scale-[0.99]"
               >
-                <div className="space-y-3 sm:space-y-4"> {/* Reduced space in cards */}
+                <div className="space-y-3 sm:space-y-4">
                   <div className="text-center space-y-1">
-                    <h2 className="text-2xl sm:text-3xl font-bold text-white">{dhikr.text}</h2> {/* Reduced text size */}
-                    <p className="text-sm sm:text-base text-emerald-400/80">{dhikr.transliteration}</p> {/* Reduced text size */}
+                    <h2 className="text-2xl sm:text-3xl font-bold text-white">{dhikr.text}</h2>
+                    <p className="text-sm sm:text-base text-emerald-400/80">{dhikr.transliteration}</p>
                   </div>
 
-                  <div className="flex flex-col items-center justify-center space-y-3"> {/* Reduced space */}
+                  <div className="flex flex-col items-center justify-center space-y-3">
                     <div
                       className="relative w-20 h-20 sm:w-28 sm:h-28 rounded-full border-4 border-emerald-400/20
                                flex items-center justify-center transform transition-all duration-300
-                               hover:border-emerald-400/30 group cursor-pointer" // Reduced size of count circle
+                               hover:border-emerald-400/30 group cursor-pointer"
                       onClick={() => incrementCount(dhikr.id)}
                     >
                       <div className="text-center group-hover:scale-105 transition-transform">
-                        <div className="text-3xl sm:text-4xl font-bold text-emerald-400"> {/* Reduced text size */}
+                        <div className="text-3xl sm:text-4xl font-bold text-emerald-400">
                           {dhikr.count % dhikr.target || dhikr.target}
                         </div>
                         <div className="text-xs sm:text-sm text-emerald-400/70">
@@ -203,27 +202,26 @@ const DhikrSection = () => {
                       {dhikr.reward}
                     </p>
 
-                    <p className="text-xs text-white/70 text-center"> {/* Reduced text size */}
+                    <p className="text-xs text-white/70 text-center">
                       الإجمالي: {dhikr.lifetimeCount}
                     </p>
 
-
-                    <div className="flex gap-2 w-full"> {/* Reduced gap between buttons */}
+                    <div className="flex gap-2 w-full">
                       <Button
-                        size="md" // Reduced button size
-                        className={`flex-1 h-10 sm:h-12 text-sm sm:text-base bg-gradient-to-r from-emerald-500 to-emerald-600
+                        size="md"
+                        className="flex-1 h-10 sm:h-12 text-sm sm:text-base bg-gradient-to-r from-emerald-500 to-emerald-600
                                   hover:from-emerald-600 hover:to-emerald-700 transition-all duration-300
-                                  active:from-emerald-700 active:to-emerald-800`} // Reduced button height and text size
+                                  active:from-emerald-700 active:to-emerald-800"
                         onClick={() => incrementCount(dhikr.id)}
                       >
                         <Plus className="ml-2 h-4 w-4" />
                         تسبيح
                       </Button>
                       <Button
-                        size="md" // Reduced button size
+                        size="md"
                         variant="outline"
                         className="flex-1 h-10 sm:h-12 text-sm sm:text-base border-emerald-400/30 text-emerald-400
-                                 hover:bg-emerald-400/10 transition-colors duration-300" // Reduced button height and text size
+                                 hover:bg-emerald-400/10 transition-colors duration-300"
                         onClick={() => resetCount(dhikr.id)}
                       >
                         <RotateCcw className="ml-2 h-4 w-4" />
