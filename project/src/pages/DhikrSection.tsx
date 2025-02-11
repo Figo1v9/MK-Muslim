@@ -13,7 +13,6 @@ interface DhikrItem {
   count: number;
   target: number;
   reward: string;
-  bgClass: string;
   progressClass: string;
   audio?: string;
   lifetimeCount: number;
@@ -27,7 +26,6 @@ const defaultDhikrs: DhikrItem[] = [
     count: 0,
     target: 33,
     reward: "تنقية القلب وتزكية النفس",
-    bgClass: "bg-gradient-to-br from-emerald-800 to-emerald-950",
     progressClass: "from-emerald-400 to-emerald-300",
     lifetimeCount: 0
   },
@@ -38,7 +36,6 @@ const defaultDhikrs: DhikrItem[] = [
     count: 0,
     target: 33,
     reward: "شكر النعم وزيادتها",
-    bgClass: "bg-gradient-to-br from-teal-800 to-teal-950",
     progressClass: "from-teal-400 to-teal-300",
     lifetimeCount: 0
   },
@@ -49,7 +46,6 @@ const defaultDhikrs: DhikrItem[] = [
     count: 0,
     target: 34,
     reward: "تعظيم الله وإجلاله",
-    bgClass: "bg-gradient-to-br from-cyan-800 to-cyan-950",
     progressClass: "from-cyan-400 to-cyan-300",
     lifetimeCount: 0
   },
@@ -60,7 +56,6 @@ const defaultDhikrs: DhikrItem[] = [
     count: 0,
     target: 100,
     reward: "مغفرة الذنوب وجلب الرزق",
-    bgClass: "bg-gradient-to-br from-purple-800 to-purple-950",
     progressClass: "from-purple-400 to-purple-300",
     lifetimeCount: 0
   },
@@ -71,7 +66,6 @@ const defaultDhikrs: DhikrItem[] = [
     count: 0,
     target: 50,
     reward: "كنز من كنوز الجنة",
-    bgClass: "bg-gradient-to-br from-amber-800 to-amber-950",
     progressClass: "from-amber-400 to-amber-300",
     lifetimeCount: 0
   }
@@ -135,29 +129,29 @@ const DhikrSection = () => {
   };
 
   return (
-    <div className="flex flex-col h-screen bg-gray-950">
-      {/* Compact Header */}
-      <div className="fixed top-0 left-0 right-0 z-50 bg-gray-900/95 backdrop-blur-sm border-b border-gray-800">
-        <div className="container mx-auto px-4 py-2">
+    <div className="flex flex-col h-screen">
+      {/* Sticky Compact Header */}
+      <div className="sticky top-0 left-0 right-0 z-50 backdrop-blur-sm border-b border-gray-800 bg-gray-900/70">
+        <div className="container mx-auto px-4 py-2 max-w-screen-xl"> {/* Added max-w-screen-xl */}
           <div className="flex justify-between items-center">
             <div className="flex items-center space-x-2 rtl:space-x-reverse">
-              <h1 className="text-xl font-bold text-white">المسبحة</h1>
-              <span className="text-emerald-400 text-lg">الإلكترونية</span>
+              <h1 className="text-lg font-bold text-white">المسبحة</h1> {/* Reduced text size */}
+              <span className="text-emerald-400 text-base">الإلكترونية</span> {/* Reduced text size */}
             </div>
             <div className="flex items-center gap-2">
               <Button
                 variant="ghost"
-                size="sm"
+                size="icon" // Reduced button size to icon
                 onClick={() => setVibrationEnabled(!vibrationEnabled)}
-                className={`${vibrationEnabled ? 'text-emerald-400' : 'text-gray-500'}`}
+                className={`${vibrationEnabled ? 'text-emerald-400' : 'text-gray-500'} hover:bg-gray-800/50`} // Added hover effect
               >
                 <Volume2 className="h-4 w-4" />
               </Button>
               <Button
                 variant="ghost"
-                size="sm"
+                size="icon" // Reduced button size to icon
                 onClick={resetAllCounts}
-                className="hover:bg-gray-800/50"
+                className="hover:bg-gray-800/50" // Added hover effect
               >
                 <RotateCcw className="h-4 w-4" />
               </Button>
@@ -167,29 +161,29 @@ const DhikrSection = () => {
       </div>
 
       {/* Main Content */}
-      <ScrollArea className="flex-1 mt-14 pb-20">
-        <div className="container mx-auto p-4">
+      <ScrollArea className="flex-1 mt-0 pb-10"> {/* Adjusted mt-14 to mt-0 because header is sticky now, and added pb-10 */}
+        <div className="container mx-auto p-4 max-w-screen-xl pb-5"> {/* Added max-w-screen-xl and pb-20 to container */}
           <div className="grid grid-cols-1 gap-4 sm:gap-6">
             {dhikrs.map((dhikr) => (
               <Card
                 key={dhikr.id}
-                className={`${dhikr.bgClass} p-4 sm:p-6 border-0 shadow-lg transform transition-all duration-300 hover:scale-[1.01] active:scale-[0.99]`}
+                className={`p-3 sm:p-4 border-0 shadow-lg transform transition-all duration-300 hover:scale-[1.01] active:scale-[0.99]`} // Reduced padding in cards
               >
-                <div className="space-y-4 sm:space-y-6">
+                <div className="space-y-3 sm:space-y-4"> {/* Reduced space in cards */}
                   <div className="text-center space-y-1">
-                    <h2 className="text-3xl sm:text-4xl font-bold text-white">{dhikr.text}</h2>
-                    <p className="text-base sm:text-lg text-emerald-400/80">{dhikr.transliteration}</p>
+                    <h2 className="text-2xl sm:text-3xl font-bold text-white">{dhikr.text}</h2> {/* Reduced text size */}
+                    <p className="text-sm sm:text-base text-emerald-400/80">{dhikr.transliteration}</p> {/* Reduced text size */}
                   </div>
 
-                  <div className="flex flex-col items-center justify-center space-y-4">
+                  <div className="flex flex-col items-center justify-center space-y-3"> {/* Reduced space */}
                     <div
-                      className="relative w-24 h-24 sm:w-32 sm:h-32 rounded-full border-4 border-emerald-400/20
-                               flex items-center justify-center bg-black/20 transform transition-all duration-300
-                               hover:border-emerald-400/30 group cursor-pointer"
+                      className="relative w-20 h-20 sm:w-28 sm:h-28 rounded-full border-4 border-emerald-400/20
+                               flex items-center justify-center transform transition-all duration-300
+                               hover:border-emerald-400/30 group cursor-pointer" // Reduced size of count circle
                       onClick={() => incrementCount(dhikr.id)}
                     >
                       <div className="text-center group-hover:scale-105 transition-transform">
-                        <div className="text-4xl sm:text-5xl font-bold text-emerald-400">
+                        <div className="text-3xl sm:text-4xl font-bold text-emerald-400"> {/* Reduced text size */}
                           {dhikr.count % dhikr.target || dhikr.target}
                         </div>
                         <div className="text-xs sm:text-sm text-emerald-400/70">
@@ -201,7 +195,7 @@ const DhikrSection = () => {
                     <div className="w-full">
                       <Progress
                         value={getProgress(dhikr.count, dhikr.target)}
-                        className={`h-2 bg-black/20 overflow-hidden [&>div]:bg-gradient-to-r [&>div]:${dhikr.progressClass}`}
+                        className={`h-2 overflow-hidden [&>div]:bg-gradient-to-r [&>div]:${dhikr.progressClass}`}
                       />
                     </div>
 
@@ -209,30 +203,30 @@ const DhikrSection = () => {
                       {dhikr.reward}
                     </p>
 
-                    <p className="text-sm text-white/70 text-center">
+                    <p className="text-xs text-white/70 text-center"> {/* Reduced text size */}
                       الإجمالي: {dhikr.lifetimeCount}
                     </p>
 
 
-                    <div className="flex gap-3 w-full">
+                    <div className="flex gap-2 w-full"> {/* Reduced gap between buttons */}
                       <Button
-                        size="lg"
-                        className={`flex-1 h-12 sm:h-14 text-base sm:text-lg bg-gradient-to-r from-emerald-500 to-emerald-600
+                        size="md" // Reduced button size
+                        className={`flex-1 h-10 sm:h-12 text-sm sm:text-base bg-gradient-to-r from-emerald-500 to-emerald-600
                                   hover:from-emerald-600 hover:to-emerald-700 transition-all duration-300
-                                  active:from-emerald-700 active:to-emerald-800`}
+                                  active:from-emerald-700 active:to-emerald-800`} // Reduced button height and text size
                         onClick={() => incrementCount(dhikr.id)}
                       >
-                        <Plus className="ml-2 h-5 w-5" />
+                        <Plus className="ml-2 h-4 w-4" />
                         تسبيح
                       </Button>
                       <Button
-                        size="lg"
+                        size="md" // Reduced button size
                         variant="outline"
-                        className="flex-1 h-12 sm:h-14 text-base sm:text-lg border-emerald-400/30 text-emerald-400
-                                 hover:bg-emerald-400/10 transition-colors duration-300"
+                        className="flex-1 h-10 sm:h-12 text-sm sm:text-base border-emerald-400/30 text-emerald-400
+                                 hover:bg-emerald-400/10 transition-colors duration-300" // Reduced button height and text size
                         onClick={() => resetCount(dhikr.id)}
                       >
-                        <RotateCcw className="ml-2 h-5 w-5" />
+                        <RotateCcw className="ml-2 h-4 w-4" />
                         إعادة
                       </Button>
                     </div>
