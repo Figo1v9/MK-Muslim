@@ -546,7 +546,7 @@ export default function DuaSection() {
     return (
         <div className="flex flex-col min-h-screen bg-[#223131]">
             <header className="fixed top-0 left-0 right-0 z-50 bg-[#223131] shadow-lg">
-                <h1 className="text-2xl font-bold text-center py-4 text-white">الأدعية المأثورة</h1>
+                <h1 className="text-2xl font-bold text-center py-4 text-white"></h1>
                 <div className="px-4 pb-4">
                     <Tabs value={activeCategory} onValueChange={setActiveCategory} className="w-full">
                         <TabsList className="flex w-full p-1 bg-[#052e2e] rounded-lg gap-1">
