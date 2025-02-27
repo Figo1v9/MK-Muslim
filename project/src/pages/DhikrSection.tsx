@@ -60,7 +60,7 @@ const defaultDhikrs: DhikrItem[] = [
   },
   {
     id: "la-hawla-wala-quwwata",
-    text: "لا حول ولا قوة إلا بالله",
+     text: "لا حول ولا قوة إلا بالله",
     transliteration: "La Hawla Wala Quwwata Illa Billah",
     count: 0,
     target: 50,
@@ -130,8 +130,8 @@ const DhikrSection = () => {
   return (
     <div className="flex flex-col h-screen">
       {/* Sticky Compact Header */}
-      <div className="sticky top-0 left-0 right-0 z-50 backdrop-blur-sm border-b border-gray-800 bg-gray-900/70">
-        <div className="container mx-auto px-4 py-2 max-w-screen-xl">
+      <div className="fixed-header">
+        <div className="container mx-auto px-3 sm:px-4 py-2 max-w-screen-xl">
           <div className="flex justify-between items-center">
             <div className="flex items-center space-x-2 rtl:space-x-reverse">
               <h1 className="text-lg font-bold text-white">المسبحة</h1>
@@ -160,9 +160,9 @@ const DhikrSection = () => {
       </div>
 
       {/* Main Content */}
-      <ScrollArea className="flex-1 mt-0 pb-10">
-        <div className="container mx-auto p-4 max-w-screen-xl pb-5">
-          <div className="grid grid-cols-1 gap-4 sm:gap-6">
+      <ScrollArea className="flex-1 mt-16 pb-20">
+        <div className="container mx-auto p-3 sm:p-4 max-w-screen-xl pb-5">
+          <div className="grid grid-cols-1 gap-3 sm:gap-4">
             {dhikrs.map((dhikr) => (
               <Card
                 key={dhikr.id}
