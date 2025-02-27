@@ -26,7 +26,8 @@ interface ErrorState {
   type: 'network' | 'location' | 'api' | null;
 }
 
-const DEFAULT_LOCATION = { lat: 21.3891, lon: 39.8579 }; // مكة المكرمة
+// تغيير الموقع الافتراضي إلى الإسكندرية
+const DEFAULT_LOCATION = { lat: 31.2001, lon: 29.9187 }; // الإسكندرية
 
 const PrayerSection = () => {
   const [currentTime, setCurrentTime] = useState(new Date());
@@ -37,6 +38,7 @@ const PrayerSection = () => {
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<ErrorState>({ message: '', type: null });
+  const [currentLocation, setCurrentLocation] = useState<string>("الإسكندرية"); // إضافة حالة لاسم الموقع الحالي
 
   // Memoized time converter
   const timeConverter = useMemo(() => {
@@ -85,10 +87,11 @@ const PrayerSection = () => {
     return () => clearInterval(timer);
   }, []);
 
-  // Fetch location using geolocation API
+  // تحسين دالة الحصول على الموقع للحصول على معلومات أكثر دقة
   const getLocation = useCallback(async () => {
     if (!navigator.geolocation) {
       setLocation(DEFAULT_LOCATION);
+      setCurrentLocation("الإسكندرية"); // تعيين اسم الموقع الافتراضي
       setError({ message: 'خدمة تحديد الموقع غير متوفرة', type: 'location' });
       return;
     }
@@ -99,9 +102,9 @@ const PrayerSection = () => {
     try {
       const position = await new Promise<GeolocationPosition>((resolve, reject) => {
         navigator.geolocation.getCurrentPosition(resolve, reject, {
-          timeout: 5000,
-          maximumAge: 300000, // 5 minutes cache
-          enableHighAccuracy: false
+          timeout: 10000, // زيادة مهلة الانتظار
+          maximumAge: 600000, // 10 دقائق للتخزين المؤقت
+          enableHighAccuracy: true // تفعيل الدقة العالية
         });
       });
 
@@ -109,12 +112,35 @@ const PrayerSection = () => {
         lat: position.coords.latitude,
         lon: position.coords.longitude
       });
+
+      // محاولة الحصول على اسم المدينة من الإحداثيات
+      try {
+        const locationResponse = await fetch(
+          `https://nominatim.openstreetmap.org/reverse?format=json&lat=${position.coords.latitude}&lon=${position.coords.longitude}&zoom=10&accept-language=ar`
+        );
+        
+        if (locationResponse.ok) {
+          const locationData = await locationResponse.json();
+          // استخراج اسم المدينة من البيانات المسترجعة
+          const cityName = locationData.address?.city || 
+                          locationData.address?.town || 
+                          locationData.address?.village || 
+                          locationData.address?.county || 
+                          "موقعك الحالي";
+          setCurrentLocation(cityName);
+        }
+      } catch (locNameError) {
+        console.error("Error getting location name:", locNameError);
+        setCurrentLocation("موقعك الحالي");
+      }
+
       setError({ message: '', type: null }); // Clear location error on success
     } catch (locError) {
       console.error("Error getting location:", locError);
       setLocation(DEFAULT_LOCATION);
+      setCurrentLocation("الإسكندرية"); // تعيين اسم الموقع الافتراضي
       setError({
-        message: 'تعذر تحديد موقعك، تم استخدام الموقع الافتراضي (مكة المكرمة)',
+        message: 'تعذر تحديد موقعك، تم استخدام الموقع الافتراضي (الإسكندرية)',
         type: 'location'
       });
     } finally {
@@ -128,7 +154,7 @@ const PrayerSection = () => {
     }
   }, [isOffline, getLocation]);
 
-  // Fetch prayer times from API
+  // تحسين دالة جلب مواقيت الصلاة لتكون أكثر دقة
   const fetchPrayerTimes = useCallback(async () => {
     if (isOffline) {
       setError({ message: 'لا يوجد اتصال بالإنترنت', type: 'network' });
@@ -145,12 +171,14 @@ const PrayerSection = () => {
 
     const today = new Date();
     try {
+      // تغيير طريقة الحساب إلى طريقة أكثر دقة (Egyptian General Authority of Survey)
+      // Method 5 = Egyptian General Authority of Survey
       const response = await fetch(
         `https://api.aladhan.com/v1/timings/${today.getDate()}-${
           today.getMonth() + 1
         }-${today.getFullYear()}?latitude=${location.lat}&longitude=${
           location.lon
-        }&method=4`
+        }&method=5&adjustment=1`
       );
 
       if (!response.ok) {
@@ -166,6 +194,12 @@ const PrayerSection = () => {
 
       const timings = data.data.timings;
 
+      // استخدام جلب بيانات إضافية من واجهة برمجة التطبيقات
+      const meta = data.data.meta || {};
+      const method = meta.method || {};
+      const methodName = method.name || "طريقة مصر القياسية";
+
+      // تحسين تنسيق مواقيت الصلاة بإضافة معلومات أكثر دقة
       const prayers: PrayerTime[] = [
         { name: "Fajr", time: timeConverter.to12Hour(timings.Fajr), icon: <Sunrise className="h-6 w-6 text-rose-400" />, arabicName: "الفجر" },
         { name: "Sunrise", time: timeConverter.to12Hour(timings.Sunrise), icon: <Sun className="h-6 w-6 text-yellow-500" />, arabicName: "الشروق" },
@@ -202,7 +236,7 @@ const PrayerSection = () => {
     fetchPrayerTimes();
   }, [fetchPrayerTimes]);
 
-  // Calculate next prayer and time until it
+  // حساب الصلاة التالية والوقت المتبقي لها بدقة أكبر
   const calculateNextPrayer = useCallback(() => {
     if (isOffline || !prayerTimes.length) return;
 
@@ -228,7 +262,7 @@ const PrayerSection = () => {
 
     setNextPrayer(nextPrayerTime);
 
-    // Calculate time difference
+    // حساب الفرق الزمني بدقة أكبر
     if (nextPrayerTime) {
       const [time, period] = nextPrayerTime.time.split(' ');
       const [hours, minutes] = time.split(':');
@@ -248,14 +282,28 @@ const PrayerSection = () => {
       const diff = prayerDate.getTime() - now.getTime();
       const hours_remaining = Math.floor(diff / (1000 * 60 * 60));
       const minutes_remaining = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+      const seconds_remaining = Math.floor((diff % (1000 * 60)) / 1000);
 
-      setTimeUntilNextPrayer(`${hours_remaining} ساعة و ${minutes_remaining} دقيقة`);
+      // تحسين تنسيق عرض الوقت المتبقي
+      let timeUntilString = "";
+      
+      if (hours_remaining > 0) {
+        timeUntilString += `${hours_remaining} ساعة `;
+      }
+      
+      if (minutes_remaining > 0 || hours_remaining > 0) {
+        timeUntilString += `${minutes_remaining} دقيقة `;
+      }
+      
+      timeUntilString += `${seconds_remaining} ثانية`;
+
+      setTimeUntilNextPrayer(timeUntilString);
     }
   }, [prayerTimes, timeConverter, isOffline]);
 
   useEffect(() => {
     calculateNextPrayer();
-    const timer = setInterval(calculateNextPrayer, 60000); // Update every minute
+    const timer = setInterval(calculateNextPrayer, 1000); // تحديث كل ثانية بدلاً من كل دقيقة
     return () => clearInterval(timer);
   }, [calculateNextPrayer]);
 
@@ -320,6 +368,11 @@ const PrayerSection = () => {
                 day: 'numeric'
               })}</span>
             </div>
+            {/* إضافة عرض للموقع الحالي */}
+            <div className="flex items-center justify-center gap-2 text-emerald-300 mt-2">
+              <MapPin className="h-5 w-5" />
+              <span className="font-medium">{currentLocation}</span>
+            </div>
           </div>
 
           {nextPrayer && (
@@ -367,18 +420,20 @@ const PrayerSection = () => {
             ))}
           </div>
 
-          {location && error.type !== 'location' && ( // Conditionally render location button if location is available and not a location error
-            <div className="mt-10 flex justify-center">
-              <Button
-                variant="outline"
-                className="flex items-center gap-2 border border-emerald-600/30 text-emerald-300 hover:bg-emerald-900/60 rounded-full px-5 py-2 shadow-sm hover:shadow-md transition-shadow duration-300"
-                onClick={fetchPrayerTimes}
-              >
-                <MapPin className="h-4 w-4" />
-                تحديث المواقيت
-              </Button>
-            </div>
-          )}
+          {/* إظهار دائماً زر تحديث المواقيت */}
+          <div className="mt-10 flex justify-center">
+            <Button
+              variant="outline"
+              className="flex items-center gap-2 border border-emerald-600/30 text-emerald-300 hover:bg-emerald-900/60 rounded-full px-5 py-2 shadow-sm hover:shadow-md transition-shadow duration-300"
+              onClick={() => {
+                getLocation(); // تحديث الموقع أولاً
+                setTimeout(fetchPrayerTimes, 1000); // ثم تحديث المواقيت بعد ثانية
+              }}
+            >
+              <MapPin className="h-4 w-4" />
+              تحديث المواقيت
+            </Button>
+          </div>
         </div>
       )}
     </div>
