@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { Star, History, BookOpen, Play, Pause, Bookmark, BookmarkMinus, ArrowUpCircle } from "lucide-react";
 import { useFirebaseData } from "../hooks/use-firebase-data";
 import { Card } from "@/components/ui/card";
@@ -241,7 +241,7 @@ const QuranSection = () => {
     const toggleFavorite = async (juzId: number) => {
         if (!favoriteJuz) return;
 
-        const juzStr = juzId.toString();
+        const juzStr = juzI d.toString();
         const newFavorites = favoriteJuz.includes(juzStr)
             ? favoriteJuz.filter(id => id !== juzStr)
             : [...favoriteJuz, juzStr];
@@ -369,10 +369,10 @@ const QuranSection = () => {
     if (progressLoading || favoritesLoading || apiLoading) {
         return (
             <div className="space-y-6">
-                <header className="fixed top-0 left-0 right-0 z-50 bg-gradient-to-b from-background to-background/80 backdrop-blur-lg border-b border-border/40 px-6 py-3">
+                <header className="fixed-header">
                     <h1 className="text-3xl font-bold text-center text-white">القرآن الكريم</h1>
                 </header>
-                <div className="pt-20">
+                <div className="content-with-header">
                     <Card className="p-6">
                         <Skeleton className="h-[400px] w-full" />
                     </Card>
@@ -392,14 +392,14 @@ const QuranSection = () => {
 
     return (
         <div className="space-y-6 relative">
-            <header className="fixed top-0 left-0 right-0 z-50 bg-gradient-to-b from-background to-background/80 backdrop-blur-lg border-b border-border/40 px-6 py-3">
+            <header className="fixed-header">
                 <div className="max-w-7xl mx-auto flex justify-between items-center">
                     <h1 className="text-3xl font-bold text-center text-white">القرآن الكريم</h1>
                 </div>
             </header>
 
-            <div className="pt-20">
-                <Card className="p-6 bg-gradient-to-br from-primary/20 to-secondary/10 backdrop-blur-xl border border-primary/20">
+            <div className="content-with-header">
+                <Card className="p-4 sm:p-6 bg-gradient-to-br from-primary/20 to-secondary/10 backdrop-blur-xl border border-primary/20">
                     <div className="flex justify-between items-center mb-4">
                         <h2 className="text-xl font-semibold text-white">متابعة القراءة</h2>
                         <Button
@@ -445,7 +445,7 @@ const QuranSection = () => {
                     </div>
                 </Card>
 
-                <Card className="mt-6 p-6 bg-gradient-to-br from-primary/20 to-secondary/10 backdrop-blur-xl border border-primary/20">
+                <Card className="mt-6 p-4 sm:p-6 bg-gradient-to-br from-primary/20 to-secondary/10 backdrop-blur-xl border border-primary/20">
                     <div className="flex justify-between items-center mb-4">
                         <h2 className="text-xl font-semibold text-white">المصحف الشريف</h2>
                         <Button
@@ -592,7 +592,7 @@ const QuranSection = () => {
                     onClick={scrollToTop}
                     variant="ghost"
                     size="icon"
-                    className="fixed top-0 right-4 rtl:left-6 rtl:right-auto z-50 shadow-md hover:bg-secondary/30 text-white rounded-full bg-white/15 flex items-center justify-center transition-all p-2 w-10 h-10"
+                    className="fixed bottom-20 right-4 rtl:left-6 rtl:right-auto z-50 shadow-md hover:bg-secondary/30 text-white rounded-full bg-white/15 flex items-center justify-center transition-all p-2 w-10 h-10"
                 >
                     <ArrowUpCircle className="h-5 w-5" />
                 </Button>
