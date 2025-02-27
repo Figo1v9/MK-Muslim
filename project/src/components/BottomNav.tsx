@@ -7,7 +7,7 @@ const BottomNav = () => {
   const activeColor = "text-teal-500";
 
   return (
-    <nav className="bottom-nav-container">
+    <nav className="fixed bottom-0 left-0 right-0 bg-primary/90 backdrop-blur-md border-t border-white/20 z-50">
       <div className="max-w-screen-xl mx-auto">
         <div className="grid grid-cols-6 gap-1 px-2 py-2">
           <Link 

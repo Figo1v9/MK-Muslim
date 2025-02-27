@@ -1,3 +1,5 @@
+"use client";
+
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -59,7 +61,7 @@ const HadithSection = () => {
 
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);
-    const handleOffline = () => setIsOnline(false);
+    const handleOffline = () => setIsOffline(false);
 
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
@@ -247,7 +249,7 @@ const HadithSection = () => {
       setLoading(false);
       loadingMoreRef.current = false;
     }
-  }, [isOnline]);
+  }, [isOnline, saveToIndexedDB]);
 
 
   // وظيفة البحث المحلي عن الأحاديث
@@ -367,8 +369,8 @@ const HadithSection = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-emerald-950 to-teal-950">
-      <div className="fixed-header">
-        <div className="container mx-auto px-3 sm:px-4">
+      <div className="fixed top-0 left-0 right-0 bg-emerald-950/95 backdrop-blur-xl z-10 border-b border-white/10 py-4">
+        <div className="container mx-auto px-4">
           <div className="flex items-center justify-between">
             <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
               <DialogTrigger asChild>
@@ -378,6 +380,7 @@ const HadithSection = () => {
                 >
                   <span className="flex items-center gap-2">
                     {isLoadingCategories ? (
+                      // <Loader2 className="h-4 w-4 animate-spin" /> // تم إزالة مؤشر التحميل هنا للبحث المحلي
                       <></>
                     ) : (
                       selectedCategory ? (
@@ -465,7 +468,7 @@ const HadithSection = () => {
             </Dialog>
 
             {selectedCategory && (
-              <div className="text-center text-white font-bold text-xl">
+              <div className="mt-4 text-center text-white font-bold text-xl">
                 {categories.find(cat => cat.id === selectedCategory)?.title}
               </div>
             )}
@@ -497,7 +500,11 @@ const HadithSection = () => {
         </div>
       </div>
 
-      <div className="container mx-auto px-3 sm:px-4 py-8 mt-32">
+      <div className="container mx-auto px-4 py-8 mt-20">
+        <div className="text-center mb-8">
+          <h1 className="text-4xl font-bold text-white mb-4"></h1>
+        </div>
+
         <div className="max-w-4xl mx-auto">
           {loading && page === 1 && !loadingMoreRef.current ? (
             <div className="space-y-4">
@@ -507,10 +514,10 @@ const HadithSection = () => {
           ) : (
             <div className="space-y-6">
               <div className="space-y-8">
-                {(hadithSearchQuery ? searchResults : hadiths).map((hadith) => (
+                {(hadithSearchQuery ? searchResults : hadiths).map((hadith) => ( // استخدام searchResults أو hadiths بشكل مشروط
                   <div
                     key={hadith.id}
-                    className="bg-white/5 rounded-xl p-4 sm:p-6 backdrop-blur-xl border border-white/10 transition-all hover:border-white/20"
+                    className="bg-white/5 rounded-xl p-6 backdrop-blur-xl border border-white/10 transition-all hover:border-white/20"
                   >
                     <div className="flex justify-between items-start gap-4">
                       <h3 className="text-xl font-bold text-white mb-4">
@@ -543,7 +550,7 @@ const HadithSection = () => {
                     </div>
 
                     {hadith.explanation && (
-                      <div className="bg-emerald-900/30 rounded-xl p-4 sm:p-6 mb-6 border border-emerald-600/20 backdrop-blur-sm">
+                      <div className="bg-emerald-900/30 rounded-xl p-6 mb-6 border border-emerald-600/20 backdrop-blur-sm">
                         <h4 className="font-bold mb-3 text-white flex items-center gap-2">
                           <BookOpen className="h-5 w-5 text-emerald-400" />
                           شرح الحديث:
@@ -555,7 +562,7 @@ const HadithSection = () => {
                     )}
 
                     {hadith.words_meanings && hadith.words_meanings.length > 0 && (
-                      <div className="bg-teal-900/30 rounded-xl p-4 sm:p-6 mb-6 border border-teal-600/20 backdrop-blur-sm">
+                      <div className="bg-teal-900/30 rounded-xl p-6 mb-6 border border-teal-600/20 backdrop-blur-sm">
                         <h4 className="font-bold mb-4 text-white flex items-center gap-2">
                           <BookOpenText className="h-5 w-5 text-teal-400" />
                           معاني المفردات:
@@ -595,13 +602,13 @@ const HadithSection = () => {
                   </div>
                 ))}
               </div>
-              {loadingMoreRef.current && !loading && !hadithSearchQuery && <Skeleton className="h-12 w-full rounded-md" />}
-              {!hasMore && hadiths.length > 0 && !hadithSearchQuery && (
+              {loadingMoreRef.current && !loading && !hadithSearchQuery && <Skeleton className="h-12 w-full rounded-md" />} {/* إخفاء سكلتون أثناء البحث النصي */}
+              {!hasMore && hadiths.length > 0 && !hadithSearchQuery && ( // إخفاء رسالة "لا يوجد المزيد" أثناء البحث النصي
                 <div className="text-center text-white/70 mt-8">
                   لا يوجد المزيد من الأحاديث في هذا القسم
                 </div>
               )}
-              {hadithSearchQuery && searchResults.length === 0 && (
+              {hadithSearchQuery && searchResults.length === 0 && ( // عرض رسالة "لا توجد نتائج بحث" فقط عند البحث النصي
                 <div className="text-center text-white/70 mt-8">
                   لا توجد نتائج بحث مطابقة
                 </div>
