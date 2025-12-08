@@ -1,17 +1,16 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import {
   Clock,
   Sun,
   Sunrise,
   Sunset,
   Moon,
-  Star,
   AlertCircle,
   MapPin,
   Calendar,
   WifiOff,
+  RefreshCw,
+  Bell,
 } from "lucide-react";
 
 interface PrayerTime {
@@ -19,6 +18,8 @@ interface PrayerTime {
   time: string;
   icon: React.ReactNode;
   arabicName: string;
+  gradient: string;
+  iconBg: string;
 }
 
 interface ErrorState {
@@ -26,8 +27,212 @@ interface ErrorState {
   type: 'network' | 'location' | 'api' | null;
 }
 
-// تغيير الموقع الافتراضي إلى الإسكندرية
-const DEFAULT_LOCATION = { lat: 31.2001, lon: 29.9187 }; // الإسكندرية
+const DEFAULT_LOCATION = { lat: 31.2001, lon: 29.9187 };
+
+const styles = {
+  container: {
+    minHeight: '100dvh',
+    background: 'linear-gradient(180deg, #0a1f1a 0%, #051510 50%, #030d0a 100%)',
+    position: 'relative' as const,
+    overflow: 'hidden',
+  },
+  starsOverlay: {
+    position: 'absolute' as const,
+    top: 0,
+    left: 0,
+    right: 0,
+    height: '400px',
+    background: 'radial-gradient(ellipse at center top, rgba(16, 185, 129, 0.08) 0%, transparent 60%)',
+    pointerEvents: 'none' as const,
+  },
+  content: {
+    position: 'relative' as const,
+    zIndex: 1,
+    padding: 'clamp(16px, 4vw, 24px)',
+    paddingTop: 'max(env(safe-area-inset-top), 20px)',
+    paddingBottom: 'calc(100px + env(safe-area-inset-bottom))',
+    maxWidth: '600px',
+    margin: '0 auto',
+  },
+  header: {
+    textAlign: 'center' as const,
+    marginBottom: '24px',
+  },
+  timeDisplay: {
+    fontSize: 'clamp(48px, 12vw, 64px)',
+    fontWeight: '700',
+    background: 'linear-gradient(135deg, #10b981 0%, #34d399 50%, #6ee7b7 100%)',
+    WebkitBackgroundClip: 'text',
+    WebkitTextFillColor: 'transparent',
+    lineHeight: 1.1,
+    marginBottom: '8px',
+    fontFamily: 'monospace',
+  },
+  dateDisplay: {
+    color: 'rgba(255,255,255,0.6)',
+    fontSize: '14px',
+    marginBottom: '4px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '8px',
+  },
+  locationDisplay: {
+    color: 'rgba(255,255,255,0.4)',
+    fontSize: '13px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '6px',
+  },
+  nextPrayerCard: {
+    background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(6, 95, 70, 0.15) 100%)',
+    borderRadius: '24px',
+    border: '1px solid rgba(16, 185, 129, 0.3)',
+    padding: '24px',
+    marginBottom: '24px',
+    textAlign: 'center' as const,
+    position: 'relative' as const,
+    overflow: 'hidden',
+  },
+  nextPrayerGlow: {
+    position: 'absolute' as const,
+    top: '-50%',
+    left: '-50%',
+    width: '200%',
+    height: '200%',
+    background: 'radial-gradient(circle at center, rgba(16, 185, 129, 0.1) 0%, transparent 50%)',
+    animation: 'pulse 3s ease-in-out infinite',
+    pointerEvents: 'none' as const,
+  },
+  nextPrayerLabel: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '8px',
+    marginBottom: '12px',
+  },
+  nextPrayerName: {
+    fontSize: 'clamp(32px, 8vw, 42px)',
+    fontWeight: '700',
+    color: 'white',
+    marginBottom: '8px',
+  },
+  countdown: {
+    fontSize: '18px',
+    color: 'rgba(255,255,255,0.8)',
+    marginBottom: '12px',
+  },
+  nextPrayerTime: {
+    fontSize: '28px',
+    fontWeight: '700',
+    color: '#10b981',
+  },
+  prayerGrid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(2, 1fr)',
+    gap: '12px',
+    marginBottom: '24px',
+  },
+  prayerCard: (isNext: boolean, gradient: string) => ({
+    background: isNext
+      ? `linear-gradient(135deg, ${gradient}30, ${gradient}15)`
+      : 'rgba(255,255,255,0.03)',
+    borderRadius: '20px',
+    border: isNext
+      ? `2px solid ${gradient}60`
+      : '1px solid rgba(255,255,255,0.08)',
+    padding: '16px',
+    position: 'relative' as const,
+    overflow: 'hidden',
+    transition: 'all 0.3s ease',
+  }),
+  prayerIconWrapper: (iconBg: string, isNext: boolean) => ({
+    width: '48px',
+    height: '48px',
+    borderRadius: '14px',
+    background: isNext ? iconBg : 'rgba(255,255,255,0.08)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: '12px',
+    boxShadow: isNext ? `0 4px 20px ${iconBg}40` : 'none',
+  }),
+  prayerName: {
+    fontSize: '16px',
+    fontWeight: '600',
+    color: 'white',
+    marginBottom: '4px',
+  },
+  prayerTime: (isNext: boolean) => ({
+    fontSize: '15px',
+    fontWeight: '600',
+    color: isNext ? '#10b981' : 'rgba(255,255,255,0.6)',
+  }),
+  nextBadge: {
+    position: 'absolute' as const,
+    top: '10px',
+    left: '10px',
+    background: 'linear-gradient(135deg, #10b981, #059669)',
+    color: 'white',
+    fontSize: '10px',
+    fontWeight: '600',
+    padding: '4px 8px',
+    borderRadius: '6px',
+  },
+  refreshButton: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '8px',
+    width: '100%',
+    padding: '16px',
+    background: 'rgba(16, 185, 129, 0.1)',
+    border: '1px solid rgba(16, 185, 129, 0.2)',
+    borderRadius: '16px',
+    color: '#10b981',
+    fontSize: '15px',
+    fontWeight: '600',
+    cursor: 'pointer',
+    transition: 'all 0.3s ease',
+  },
+  loadingContainer: {
+    display: 'flex',
+    flexDirection: 'column' as const,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: '60vh',
+    gap: '20px',
+  },
+  loadingSpinner: {
+    width: '60px',
+    height: '60px',
+    border: '3px solid rgba(16, 185, 129, 0.2)',
+    borderTopColor: '#10b981',
+    borderRadius: '50%',
+    animation: 'spin 1s linear infinite',
+  },
+  errorCard: {
+    background: 'rgba(239, 68, 68, 0.1)',
+    border: '1px solid rgba(239, 68, 68, 0.3)',
+    borderRadius: '16px',
+    padding: '16px',
+    marginBottom: '20px',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '12px',
+  },
+  offlineContainer: {
+    display: 'flex',
+    flexDirection: 'column' as const,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: '60vh',
+    gap: '16px',
+    textAlign: 'center' as const,
+    padding: '20px',
+  },
+};
 
 const PrayerSection = () => {
   const [currentTime, setCurrentTime] = useState(new Date());
@@ -38,197 +243,123 @@ const PrayerSection = () => {
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<ErrorState>({ message: '', type: null });
-  const [currentLocation, setCurrentLocation] = useState<string>("الإسكندرية"); // إضافة حالة لاسم الموقع الحالي
+  const [currentLocation, setCurrentLocation] = useState<string>("الإسكندرية");
 
-  // Memoized time converter
-  const timeConverter = useMemo(() => {
-    return {
-      to12Hour: (time24: string): string => {
-        const [hours, minutes] = time24.split(':');
-        const hour = parseInt(hours);
-        const ampm = hour >= 12 ? 'PM' : 'AM';
-        const hour12 = hour % 12 || 12;
-        return `${hour12}:${minutes} ${ampm}`;
-      },
-      to24Hour: (time12: string): string => {
-        const [time, period] = time12.split(' ');
-        const [hours, minutes] = time.split(':');
-        let hour24 = parseInt(hours);
-        if (period === 'PM' && hour24 !== 12) hour24 += 12;
-        if (period === 'AM' && hour24 === 12) hour24 = 0;
-        return `${hour24.toString().padStart(2, '0')}:${minutes}`;
-      }
-    };
-  }, []);
+  const timeConverter = useMemo(() => ({
+    to12Hour: (time24: string): string => {
+      const [hours, minutes] = time24.split(':');
+      const hour = parseInt(hours);
+      const ampm = hour >= 12 ? 'م' : 'ص';
+      const hour12 = hour % 12 || 12;
+      return `${hour12}:${minutes} ${ampm}`;
+    },
+    to24Hour: (time12: string): string => {
+      const [time, period] = time12.split(' ');
+      const [hours, minutes] = time.split(':');
+      let hour24 = parseInt(hours);
+      if ((period === 'PM' || period === 'م') && hour24 !== 12) hour24 += 12;
+      if ((period === 'AM' || period === 'ص') && hour24 === 12) hour24 = 0;
+      return `${hour24.toString().padStart(2, '0')}:${minutes}`;
+    }
+  }), []);
 
-  // Network status listener
   useEffect(() => {
     const handleOnlineStatusChange = () => {
       setIsOffline(!navigator.onLine);
       if (navigator.onLine) {
-        setError({ message: '', type: null }); // Clear network error when online
-      } else {
-        setError(prevError => prevError.type !== 'location' ? { message: 'لا يوجد اتصال بالإنترنت', type: 'network' } : prevError); // Set network error if offline and not already a location error
+        setError({ message: '', type: null });
       }
     };
-
     window.addEventListener('online', handleOnlineStatusChange);
     window.addEventListener('offline', handleOnlineStatusChange);
-
     return () => {
       window.removeEventListener('online', handleOnlineStatusChange);
       window.removeEventListener('offline', handleOnlineStatusChange);
     };
   }, []);
 
-  // Update current time every second
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
 
-  // تحسين دالة الحصول على الموقع للحصول على معلومات أكثر دقة
   const getLocation = useCallback(async () => {
     if (!navigator.geolocation) {
       setLocation(DEFAULT_LOCATION);
-      setCurrentLocation("الإسكندرية"); // تعيين اسم الموقع الافتراضي
-      setError({ message: 'خدمة تحديد الموقع غير متوفرة', type: 'location' });
+      setCurrentLocation("الإسكندرية");
       return;
     }
 
-    setIsLoading(true); // Start loading before location fetch
-    setError({ message: '', type: null }); // Clear any previous errors
+    setIsLoading(true);
+    setError({ message: '', type: null });
 
     try {
       const position = await new Promise<GeolocationPosition>((resolve, reject) => {
         navigator.geolocation.getCurrentPosition(resolve, reject, {
-          timeout: 10000, // زيادة مهلة الانتظار
-          maximumAge: 600000, // 10 دقائق للتخزين المؤقت
-          enableHighAccuracy: true // تفعيل الدقة العالية
+          timeout: 10000,
+          maximumAge: 600000,
+          enableHighAccuracy: true
         });
       });
 
-      setLocation({
-        lat: position.coords.latitude,
-        lon: position.coords.longitude
-      });
+      setLocation({ lat: position.coords.latitude, lon: position.coords.longitude });
 
-      // محاولة الحصول على اسم المدينة من الإحداثيات
       try {
         const locationResponse = await fetch(
           `https://nominatim.openstreetmap.org/reverse?format=json&lat=${position.coords.latitude}&lon=${position.coords.longitude}&zoom=10&accept-language=ar`
         );
-        
         if (locationResponse.ok) {
           const locationData = await locationResponse.json();
-          // استخراج اسم المدينة من البيانات المسترجعة
-          const cityName = locationData.address?.city || 
-                          locationData.address?.town || 
-                          locationData.address?.village || 
-                          locationData.address?.county || 
-                          "موقعك الحالي";
+          const cityName = locationData.address?.city || locationData.address?.town || locationData.address?.village || "موقعك الحالي";
           setCurrentLocation(cityName);
         }
-      } catch (locNameError) {
-        console.error("Error getting location name:", locNameError);
+      } catch {
         setCurrentLocation("موقعك الحالي");
       }
-
-      setError({ message: '', type: null }); // Clear location error on success
-    } catch (locError) {
-      console.error("Error getting location:", locError);
+    } catch {
       setLocation(DEFAULT_LOCATION);
-      setCurrentLocation("الإسكندرية"); // تعيين اسم الموقع الافتراضي
-      setError({
-        message: 'تعذر تحديد موقعك، تم استخدام الموقع الافتراضي (الإسكندرية)',
-        type: 'location'
-      });
+      setCurrentLocation("الإسكندرية");
+      setError({ message: 'تم استخدام الموقع الافتراضي', type: 'location' });
     } finally {
-      setIsLoading(false); // End loading after location fetch (success or error)
+      setIsLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    if (!isOffline) {
-      getLocation();
-    }
+    if (!isOffline) getLocation();
   }, [isOffline, getLocation]);
 
-  // تحسين دالة جلب مواقيت الصلاة لتكون أكثر دقة
   const fetchPrayerTimes = useCallback(async () => {
-    if (isOffline) {
-      setError({ message: 'لا يوجد اتصال بالإنترنت', type: 'network' });
-      return;
-    }
+    if (isOffline || !location) return;
 
-    if (!location) {
-      setError({ message: 'لم يتم تحديد الموقع', type: 'location' });
-      return;
-    }
-
-    setIsLoading(true); // Start loading before prayer times fetch
-    setError({ message: '', type: null }); // Clear any previous errors
-
+    setIsLoading(true);
     const today = new Date();
+
     try {
-      // تغيير طريقة الحساب إلى طريقة أكثر دقة (Egyptian General Authority of Survey)
-      // Method 5 = Egyptian General Authority of Survey
       const response = await fetch(
-        `https://api.aladhan.com/v1/timings/${today.getDate()}-${
-          today.getMonth() + 1
-        }-${today.getFullYear()}?latitude=${location.lat}&longitude=${
-          location.lon
-        }&method=5&adjustment=1`
+        `https://api.aladhan.com/v1/timings/${today.getDate()}-${today.getMonth() + 1}-${today.getFullYear()}?latitude=${location.lat}&longitude=${location.lon}&method=5&adjustment=1`
       );
 
-      if (!response.ok) {
-        const message = `فشل في جلب البيانات من الخادم. حالة الخطأ: ${response.status} ${response.statusText}`;
-        throw new Error(message);
-      }
+      if (!response.ok) throw new Error('Network error');
 
       const data = await response.json();
-
-      if (!data.data?.timings) {
-        throw new Error('بيانات مواقيت الصلاة غير متوفرة من الخادم');
-      }
-
       const timings = data.data.timings;
 
-      // استخدام جلب بيانات إضافية من واجهة برمجة التطبيقات
-      const meta = data.data.meta || {};
-      const method = meta.method || {};
-      const methodName = method.name || "طريقة مصر القياسية";
-
-      // تحسين تنسيق مواقيت الصلاة بإضافة معلومات أكثر دقة
       const prayers: PrayerTime[] = [
-        { name: "Fajr", time: timeConverter.to12Hour(timings.Fajr), icon: <Sunrise className="h-6 w-6 text-rose-400" />, arabicName: "الفجر" },
-        { name: "Sunrise", time: timeConverter.to12Hour(timings.Sunrise), icon: <Sun className="h-6 w-6 text-yellow-500" />, arabicName: "الشروق" },
-        { name: "Dhuhr", time: timeConverter.to12Hour(timings.Dhuhr), icon: <Sun className="h-6 w-6 text-amber-500" />, arabicName: "الظهر" },
-        { name: "Asr", time: timeConverter.to12Hour(timings.Asr), icon: <Sun className="h-6 w-6 text-orange-500" />, arabicName: "العصر" },
-        { name: "Maghrib", time: timeConverter.to12Hour(timings.Maghrib), icon: <Sunset className="h-6 w-6 text-orange-600" />, arabicName: "المغرب" },
-        { name: "Isha", time: timeConverter.to12Hour(timings.Isha), icon: <Moon className="h-6 w-6 text-blue-300" />, arabicName: "العشاء" },
+        { name: "Fajr", time: timeConverter.to12Hour(timings.Fajr), icon: <Sunrise size={22} color="white" />, arabicName: "الفجر", gradient: "#f472b6", iconBg: "linear-gradient(135deg, #ec4899, #be185d)" },
+        { name: "Sunrise", time: timeConverter.to12Hour(timings.Sunrise), icon: <Sun size={22} color="white" />, arabicName: "الشروق", gradient: "#fbbf24", iconBg: "linear-gradient(135deg, #f59e0b, #d97706)" },
+        { name: "Dhuhr", time: timeConverter.to12Hour(timings.Dhuhr), icon: <Sun size={22} color="white" />, arabicName: "الظهر", gradient: "#fb923c", iconBg: "linear-gradient(135deg, #f97316, #ea580c)" },
+        { name: "Asr", time: timeConverter.to12Hour(timings.Asr), icon: <Sun size={22} color="white" />, arabicName: "العصر", gradient: "#f97316", iconBg: "linear-gradient(135deg, #ea580c, #c2410c)" },
+        { name: "Maghrib", time: timeConverter.to12Hour(timings.Maghrib), icon: <Sunset size={22} color="white" />, arabicName: "المغرب", gradient: "#ef4444", iconBg: "linear-gradient(135deg, #dc2626, #b91c1c)" },
+        { name: "Isha", time: timeConverter.to12Hour(timings.Isha), icon: <Moon size={22} color="white" />, arabicName: "العشاء", gradient: "#8b5cf6", iconBg: "linear-gradient(135deg, #7c3aed, #6d28d9)" },
       ];
 
       setPrayerTimes(prayers);
-      setError({ message: '', type: null }); // Clear API error on success
-
-    } catch (apiError) {
-      let errorMessage = 'حدث خطأ أثناء جلب مواقيت الصلاة';
-      let errorType: ErrorState['type'] = 'api';
-
-      if (apiError instanceof Error) {
-        if (apiError.message === 'Failed to fetch prayer times') {
-          errorMessage = apiError.message;
-          errorType = 'api';
-        } else {
-          errorMessage = 'مشكلة في الخادم أو الاتصال بالإنترنت';
-          errorType = 'network';
-        }
-      }
-      setError({ message: errorMessage, type: errorType });
-      console.error("Error fetching prayer times:", apiError);
+      setError({ message: '', type: null });
+    } catch {
+      setError({ message: 'حدث خطأ أثناء تحميل المواقيت', type: 'api' });
     } finally {
-      setIsLoading(false); // End loading after prayer times fetch (success or error)
+      setIsLoading(false);
     }
   }, [location, isOffline, timeConverter]);
 
@@ -236,16 +367,11 @@ const PrayerSection = () => {
     fetchPrayerTimes();
   }, [fetchPrayerTimes]);
 
-  // حساب الصلاة التالية والوقت المتبقي لها بدقة أكبر
   const calculateNextPrayer = useCallback(() => {
     if (isOffline || !prayerTimes.length) return;
 
     const now = new Date();
-    const currentTimeStr = now.toLocaleTimeString("en-US", {
-      hour12: false,
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+    const currentTimeStr = now.toLocaleTimeString("en-US", { hour12: false, hour: "2-digit", minute: "2-digit" });
 
     let nextPrayerTime: PrayerTime | null = null;
     for (const prayer of prayerTimes) {
@@ -256,186 +382,140 @@ const PrayerSection = () => {
       }
     }
 
-    if (!nextPrayerTime) {
-      nextPrayerTime = prayerTimes[0]; // If all prayers passed, next prayer is Fajr of next day
-    }
-
+    if (!nextPrayerTime) nextPrayerTime = prayerTimes[0];
     setNextPrayer(nextPrayerTime);
 
-    // حساب الفرق الزمني بدقة أكبر
     if (nextPrayerTime) {
       const [time, period] = nextPrayerTime.time.split(' ');
       const [hours, minutes] = time.split(':');
       let hour24 = parseInt(hours);
-      if (period === 'PM' && hour24 !== 12) hour24 += 12;
-      if (period === 'AM' && hour24 === 12) hour24 = 0;
+      if ((period === 'PM' || period === 'م') && hour24 !== 12) hour24 += 12;
+      if ((period === 'AM' || period === 'ص') && hour24 === 12) hour24 = 0;
 
       const prayerDate = new Date();
-      prayerDate.setHours(hour24);
-      prayerDate.setMinutes(parseInt(minutes));
-      prayerDate.setSeconds(0);
-
-      if (prayerDate < now) {
-        prayerDate.setDate(prayerDate.getDate() + 1);
-      }
+      prayerDate.setHours(hour24, parseInt(minutes), 0);
+      if (prayerDate < now) prayerDate.setDate(prayerDate.getDate() + 1);
 
       const diff = prayerDate.getTime() - now.getTime();
-      const hours_remaining = Math.floor(diff / (1000 * 60 * 60));
-      const minutes_remaining = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-      const seconds_remaining = Math.floor((diff % (1000 * 60)) / 1000);
+      const h = Math.floor(diff / (1000 * 60 * 60));
+      const m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+      const s = Math.floor((diff % (1000 * 60)) / 1000);
 
-      // تحسين تنسيق عرض الوقت المتبقي
-      let timeUntilString = "";
-      
-      if (hours_remaining > 0) {
-        timeUntilString += `${hours_remaining} ساعة `;
-      }
-      
-      if (minutes_remaining > 0 || hours_remaining > 0) {
-        timeUntilString += `${minutes_remaining} دقيقة `;
-      }
-      
-      timeUntilString += `${seconds_remaining} ثانية`;
-
-      setTimeUntilNextPrayer(timeUntilString);
+      setTimeUntilNextPrayer(`${h > 0 ? `${h} ساعة ` : ''}${m} دقيقة ${s} ثانية`);
     }
   }, [prayerTimes, timeConverter, isOffline]);
 
   useEffect(() => {
     calculateNextPrayer();
-    const timer = setInterval(calculateNextPrayer, 1000); // تحديث كل ثانية بدلاً من كل دقيقة
+    const timer = setInterval(calculateNextPrayer, 1000);
     return () => clearInterval(timer);
   }, [calculateNextPrayer]);
 
-  // Render loading state
-  if (isLoading) {
+  if (isLoading && prayerTimes.length === 0) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-emerald-950 to-teal-950 text-white flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-emerald-300 mx-auto mb-4"></div>
-          <p className="text-emerald-300">جاري تحميل مواقيت الصلاة...</p>
+      <div style={styles.container}>
+        <div style={styles.content}>
+          <div style={styles.loadingContainer}>
+            <div style={styles.loadingSpinner} />
+            <p style={{ color: 'rgba(255,255,255,0.6)' }}>جاري تحميل مواقيت الصلاة...</p>
+          </div>
+        </div>
+        <style>{`@keyframes spin { to { transform: rotate(360deg); } } @keyframes pulse { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }`}</style>
+      </div>
+    );
+  }
+
+  if (isOffline) {
+    return (
+      <div style={styles.container}>
+        <div style={styles.content}>
+          <div style={styles.offlineContainer}>
+            <WifiOff size={64} color="#ef4444" />
+            <h2 style={{ color: '#ef4444', fontSize: '24px', fontWeight: '700' }}>لا يوجد اتصال</h2>
+            <p style={{ color: 'rgba(255,255,255,0.6)' }}>يرجى الاتصال بالإنترنت لعرض مواقيت الصلاة</p>
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-emerald-950 to-teal-950 text-white">
-      {error.message && !isLoading && (
-        <div className="container mx-auto px-4 py-6">
-          <Card className="p-4 rounded-lg bg-red-900/50 border border-red-500/30 backdrop-blur-sm">
-            <div className="flex items-center gap-3 text-red-300">
-              <AlertCircle className="h-5 w-5" />
-              <p>{error.message}</p>
-              <Button
-                variant="outline"
-                size="sm"
-                className="ml-auto border-red-500/30 text-red-300 hover:bg-red-900/60"
-                onClick={fetchPrayerTimes}
-              >
-                إعادة المحاولة
-              </Button>
-            </div>
-          </Card>
-        </div>
-      )}
-
-      {isOffline && error.type === 'network' ? ( // Only show full offline message if network error is present
-        <div className="container mx-auto px-4 py-20 text-center">
-          <WifiOff className="h-16 w-16 mx-auto text-red-500 mb-5" />
-          <h1 className="text-3xl font-bold text-red-500 mb-3">لا يوجد اتصال بالإنترنت</h1>
-          <p className="text-white/80 text-lg">الرجاء الاتصال بالإنترنت لتحديث مواقيت الصلاة.</p>
-        </div>
-      ) : (
-        <div className="container mx-auto px-4 py-10">
-          <div className="text-center mb-10">
-            <h1 className="text-4xl font-extrabold tracking-tight mb-3">مواقيت الصلاة</h1>
-            <div className="flex items-center justify-center gap-2 text-emerald-300">
-              <Clock className="h-5 w-5" />
-              <span className="font-medium">{currentTime.toLocaleTimeString("en-US", {
-                hour: "numeric",
-                minute: "numeric",
-                second: "numeric",
-                hour12: true
-              })}</span>
-            </div>
-            <div className="flex items-center justify-center gap-2 text-emerald-300 mt-2">
-              <Calendar className="h-5 w-5" />
-              <span className="font-medium">{currentTime.toLocaleDateString("ar-SA", {
-                weekday: 'long',
-                year: 'numeric',
-                month: 'long',
-                day: 'numeric'
-              })}</span>
-            </div>
-            {/* إضافة عرض للموقع الحالي */}
-            <div className="flex items-center justify-center gap-2 text-emerald-300 mt-2">
-              <MapPin className="h-5 w-5" />
-              <span className="font-medium">{currentLocation}</span>
-            </div>
+    <div style={styles.container}>
+      <div style={styles.starsOverlay} />
+      <div style={styles.content}>
+        {/* Header with Time */}
+        <div style={styles.header}>
+          <div style={styles.timeDisplay}>
+            {currentTime.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })}
           </div>
+          <div style={styles.dateDisplay}>
+            <Calendar size={14} />
+            {currentTime.toLocaleDateString("ar-EG", { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+          </div>
+          <div style={styles.locationDisplay}>
+            <MapPin size={12} />
+            {currentLocation}
+          </div>
+        </div>
 
-          {nextPrayer && (
-            <Card className="mb-8 p-8 rounded-xl bg-gradient-to-br from-emerald-900/50 to-teal-900/50 border border-emerald-600/30 backdrop-blur-sm shadow-lg hover:shadow-xl transition-shadow duration-300">
-              <div className="text-center space-y-5">
-                <div className="flex items-center justify-center gap-3">
-                  <AlertCircle className="h-6 w-6 text-emerald-300" />
-                  <h2 className="text-2xl font-bold">الصلاة التالية</h2>
-                </div>
-                <div className="flex items-center justify-center gap-4">
-                  {nextPrayer.icon}
-                  <span className="text-3xl font-extrabold text-emerald-300">{nextPrayer.arabicName}</span>
-                </div>
-                <div className="text-white/90">
-                  <p className="text-lg font-semibold">الوقت المتبقي: {timeUntilNextPrayer}</p>
-                  <p className="text-xl font-bold mt-2">{nextPrayer.time}</p>
-                </div>
+        {/* Error Message */}
+        {error.message && (
+          <div style={styles.errorCard}>
+            <AlertCircle size={20} color="#ef4444" />
+            <p style={{ color: '#fca5a5', flex: 1, fontSize: '14px' }}>{error.message}</p>
+          </div>
+        )}
+
+        {/* Next Prayer Card */}
+        {nextPrayer && (
+          <div style={styles.nextPrayerCard}>
+            <div style={styles.nextPrayerGlow} />
+            <div style={{ position: 'relative', zIndex: 1 }}>
+              <div style={styles.nextPrayerLabel}>
+                <Bell size={18} color="#10b981" />
+                <span style={{ color: '#10b981', fontSize: '14px', fontWeight: '600' }}>الصلاة القادمة</span>
               </div>
-            </Card>
-          )}
+              <div style={styles.nextPrayerName}>{nextPrayer.arabicName}</div>
+              <div style={styles.countdown}>
+                <Clock size={16} style={{ display: 'inline', marginLeft: '6px', verticalAlign: 'middle' }} />
+                {timeUntilNextPrayer}
+              </div>
+              <div style={styles.nextPrayerTime}>{nextPrayer.time}</div>
+            </div>
+          </div>
+        )}
 
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {prayerTimes.map((prayer) => (
-              <Card
-                key={prayer.name}
-                className={`p-5 rounded-lg ${
-                  nextPrayer?.name === prayer.name
-                    ? "bg-gradient-to-br from-emerald-800/50 to-teal-800/50 border border-emerald-500/40 shadow-md"
-                    : "bg-gradient-to-br from-emerald-900/30 to-teal-900/30 border border-emerald-800/30 shadow-sm hover:shadow-md"
-                } backdrop-blur-sm transition-all duration-300 hover:border-emerald-500/40`}
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-4">
-                    {prayer.icon}
-                    <div>
-                      <h3 className="font-bold text-lg">{prayer.arabicName}</h3>
-                      <p className="text-emerald-300 text-sm">{prayer.time}</p>
-                    </div>
-                  </div>
-                  {nextPrayer?.name === prayer.name && (
-                    <Star className="h-5 w-5 text-emerald-300 animate-pulse" />
-                  )}
+        {/* Prayer Times Grid */}
+        <div style={styles.prayerGrid}>
+          {prayerTimes.map((prayer) => {
+            const isNext = nextPrayer?.name === prayer.name;
+            return (
+              <div key={prayer.name} style={styles.prayerCard(isNext, prayer.gradient)}>
+                {isNext && <div style={styles.nextBadge}>التالية</div>}
+                <div style={styles.prayerIconWrapper(prayer.iconBg, isNext)}>
+                  {prayer.icon}
                 </div>
-              </Card>
-            ))}
-          </div>
-
-          {/* إظهار دائماً زر تحديث المواقيت */}
-          <div className="mt-10 flex justify-center">
-            <Button
-              variant="outline"
-              className="flex items-center gap-2 border border-emerald-600/30 text-emerald-300 hover:bg-emerald-900/60 rounded-full px-5 py-2 shadow-sm hover:shadow-md transition-shadow duration-300"
-              onClick={() => {
-                getLocation(); // تحديث الموقع أولاً
-                setTimeout(fetchPrayerTimes, 1000); // ثم تحديث المواقيت بعد ثانية
-              }}
-            >
-              <MapPin className="h-4 w-4" />
-              تحديث المواقيت
-            </Button>
-          </div>
+                <div style={styles.prayerName}>{prayer.arabicName}</div>
+                <div style={styles.prayerTime(isNext)}>{prayer.time}</div>
+              </div>
+            );
+          })}
         </div>
-      )}
+
+        {/* Refresh Button */}
+        <button
+          style={styles.refreshButton}
+          onClick={() => { getLocation(); setTimeout(fetchPrayerTimes, 500); }}
+        >
+          <RefreshCw size={18} />
+          تحديث المواقيت
+        </button>
+      </div>
+
+      <style>{`
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @keyframes pulse { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
+      `}</style>
     </div>
   );
 };
