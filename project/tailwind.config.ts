@@ -118,7 +118,6 @@ export default {
   },
   plugins: [
     require("tailwindcss-animate"),
-    require("tailwindcss-safe-area"),
     function ({ addUtilities }) {
       const newUtilities = {
         '.safe-padded': {
